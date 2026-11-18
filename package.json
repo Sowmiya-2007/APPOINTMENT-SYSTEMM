@@ -1,0 +1,26 @@
+{
+  "name": "appointment-booking-system",
+  "version": "1.0.0",
+  "description": "Full-Stack Appointment Booking System built with React, Vite, Express, and PostgreSQL",
+  "scripts": {
+    "db:init": "node database/setup-db.js",
+    "db:start": "node database/db-runner.js start",
+    "db:stop": "node database/db-runner.js stop",
+    "db:status": "node database/db-runner.js status",
+    "backend:dev": "cd backend && npm run dev",
+    "backend:start": "cd backend && npm start",
+    "frontend:dev": "cd frontend && npm run dev",
+    "frontend:build": "cd frontend && npm run build",
+    "test": "cd backend && npm test"
+  },
+  "keywords": [
+    "appointment-booking",
+    "react",
+    "vite",
+    "express",
+    "postgresql",
+    "full-stack"
+  ],
+  "author": "",
+  "license": "ISC"
+}

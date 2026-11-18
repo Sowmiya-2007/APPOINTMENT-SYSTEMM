@@ -1,0 +1,336 @@
+{
+  "info": {
+    "_postman_id": "a93e5db7-3df5-4ea3-82b1-096b42b6a2f1",
+    "name": "Appointment Booking System API",
+    "description": "Comprehensive Postman collection for testing the full-stack Appointment Booking System REST APIs backed by PostgreSQL.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "adminKey",
+      "value": "admin_secret_key_2026",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Services",
+      "item": [
+        {
+          "name": "Get All Services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/services",
+              "host": ["{{baseUrl}}"],
+              "path": ["services"]
+            }
+          }
+        },
+        {
+          "name": "Get Active Services Only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/services?active_only=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["services"],
+              "query": [{ "key": "active_only", "value": "true" }]
+            }
+          }
+        },
+        {
+          "name": "Get Service By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/services/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["services", "1"]
+            }
+          }
+        },
+        {
+          "name": "Create Service (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-admin-key", "value": "{{adminKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aromatherapy Scalp Massage\",\n  \"description\": \"Therapeutic essential oil scalp massage and acupressure therapy.\",\n  \"duration\": 45,\n  \"price\": 65.00,\n  \"category\": \"Wellness\",\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/services",
+              "host": ["{{baseUrl}}"],
+              "path": ["services"]
+            }
+          }
+        },
+        {
+          "name": "Update Service (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-admin-key", "value": "{{adminKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Precision Haircut & Styling\",\n  \"price\": 40.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/services/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["services", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete / Deactivate Service (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-admin-key", "value": "{{adminKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/services/7",
+              "host": ["{{baseUrl}}"],
+              "path": ["services", "7"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Providers",
+      "item": [
+        {
+          "name": "Get All Providers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/providers",
+              "host": ["{{baseUrl}}"],
+              "path": ["providers"]
+            }
+          }
+        },
+        {
+          "name": "Get Provider Availability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/providers/1/availability",
+              "host": ["{{baseUrl}}"],
+              "path": ["providers", "1", "availability"]
+            }
+          }
+        },
+        {
+          "name": "Create Provider (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-admin-key", "value": "{{adminKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. Chloe Bennett\",\n  \"specialization\": \"Dermatology & Skin Renewal\",\n  \"email\": \"chloe.bennett@luxestudio.demo\",\n  \"phone\": \"+1 (555) 678-9012\",\n  \"rating\": 4.96\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/providers",
+              "host": ["{{baseUrl}}"],
+              "path": ["providers"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Availability & Time Slots",
+      "item": [
+        {
+          "name": "Get Available Slots for Service + Provider + Date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/availability?service_id=1&provider_id=1&date=2026-11-25",
+              "host": ["{{baseUrl}}"],
+              "path": ["availability"],
+              "query": [
+                { "key": "service_id", "value": "1" },
+                { "key": "provider_id", "value": "1" },
+                { "key": "date", "value": "2026-11-25" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Create Appointment (Success)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Alex Morgan\",\n  \"customer_email\": \"alex.morgan@example.com\",\n  \"customer_phone\": \"+1 (555) 234-5678\",\n  \"service_id\": 1,\n  \"provider_id\": 1,\n  \"appointment_date\": \"2026-11-26\",\n  \"start_time\": \"11:00:00\",\n  \"notes\": \"Testing Postman appointment creation\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "Create Appointment - Double Booking Rejection (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Conflicting Client\",\n  \"customer_email\": \"conflict@example.com\",\n  \"customer_phone\": \"+1 (555) 999-0000\",\n  \"service_id\": 1,\n  \"provider_id\": 1,\n  \"appointment_date\": \"2026-11-26\",\n  \"start_time\": \"11:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "Create Appointment - Past Date Rejection (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Time Traveler\",\n  \"customer_email\": \"traveler@example.com\",\n  \"customer_phone\": \"+1 (555) 111-2222\",\n  \"service_id\": 1,\n  \"provider_id\": 1,\n  \"appointment_date\": \"2020-01-01\",\n  \"start_time\": \"10:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "Get All Bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "Filter Bookings by Customer Email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?customer_email=alex.morgan@example.com",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"],
+              "query": [
+                { "key": "customer_email", "value": "alex.morgan@example.com" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Booking by Reference",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/reference/APT-202611-1001",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "reference", "APT-202611-1001"]
+            }
+          }
+        },
+        {
+          "name": "Cancel Appointment",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Schedule conflict\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/1/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "1", "cancel"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard KPI Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "stats"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# PostgreSQL Data Cluster (local binaries & storage)
+database/pgdata/
+*/pgdata/
+*.log
+
+# Build Outputs
+dist/
+build/
+coverage/
+
+# OS / Editor Files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
