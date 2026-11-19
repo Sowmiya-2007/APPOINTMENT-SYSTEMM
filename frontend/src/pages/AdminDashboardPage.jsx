@@ -17,7 +17,9 @@ import {
   ShieldCheck,
   Check,
   CalendarCheck,
-  UserCheck
+  UserCheck,
+  Download,
+  DollarSign
 } from 'lucide-react';
 import bookingApi from '../services/api';
 import Modal from '../components/Modal';
@@ -45,6 +47,7 @@ export default function AdminDashboardPage() {
     duration: 30,
     price: 35.0,
     category: 'Hair Care',
+    image_url: '',
     is_active: true,
   });
 
@@ -58,6 +61,7 @@ export default function AdminDashboardPage() {
     specialization: '',
     email: '',
     phone: '',
+    avatar_url: '',
     rating: 4.9,
     is_active: true,
   });
@@ -141,7 +145,6 @@ export default function AdminDashboardPage() {
       setLoadingAvail(true);
       const res = await bookingApi.getProviderAvailability(providerId);
       if (res.success) {
-        // Guarantee records for days 0..6
         const daysMap = {};
         res.data.forEach((row) => {
           daysMap[row.day_of_week] = row;
@@ -187,6 +190,48 @@ export default function AdminDashboardPage() {
     }
   }, [selectedProviderForAvail]);
 
+  // Export Bookings to CSV
+  const handleExportCSV = () => {
+    if (bookings.length === 0) return;
+    const headers = [
+      'Reference',
+      'Customer Name',
+      'Customer Email',
+      'Customer Phone',
+      'Service',
+      'Provider',
+      'Date',
+      'Start Time',
+      'End Time',
+      'Status',
+      'Price',
+    ];
+    const rows = bookings.map((b) => [
+      b.booking_reference,
+      `"${b.customer_name}"`,
+      b.customer_email,
+      `"${b.customer_phone}"`,
+      `"${b.service_name}"`,
+      `"${b.provider_name}"`,
+      b.appointment_date?.substring(0, 10),
+      b.start_time,
+      b.end_time,
+      b.status,
+      b.service_price,
+    ]);
+
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `AuraCare_Bookings_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // ------------------------------------------
   // SERVICE CRUD HANDLERS
   // ------------------------------------------
@@ -198,6 +243,7 @@ export default function AdminDashboardPage() {
       duration: 30,
       price: 35.0,
       category: 'Hair Care',
+      image_url: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=800&q=80',
       is_active: true,
     });
     setServiceModalOpen(true);
@@ -211,6 +257,7 @@ export default function AdminDashboardPage() {
       duration: srv.duration,
       price: parseFloat(srv.price),
       category: srv.category || 'General',
+      image_url: srv.image_url || '',
       is_active: srv.is_active,
     });
     setServiceModalOpen(true);
@@ -256,6 +303,7 @@ export default function AdminDashboardPage() {
       specialization: '',
       email: '',
       phone: '',
+      avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
       rating: 4.9,
       is_active: true,
     });
@@ -269,6 +317,7 @@ export default function AdminDashboardPage() {
       specialization: p.specialization || '',
       email: p.email,
       phone: p.phone || '',
+      avatar_url: p.avatar_url || '',
       rating: parseFloat(p.rating || 4.9),
       is_active: p.is_active,
     });
@@ -335,7 +384,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Status Change for Bookings
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
     try {
       await bookingApi.updateBookingStatus(bookingId, newStatus);
@@ -349,6 +397,11 @@ export default function AdminDashboardPage() {
 
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+  // Total fictional revenue calculation
+  const totalRevenue = bookings
+    .filter((b) => b.status === 'confirmed' || b.status === 'completed')
+    .reduce((sum, b) => sum + parseFloat(b.service_price || 0), 0);
+
   // Filtered Bookings
   const filteredBookings = bookings.filter((b) => {
     if (bookingFilterStatus !== 'all' && b.status !== bookingFilterStatus) return false;
@@ -358,7 +411,8 @@ export default function AdminDashboardPage() {
         b.booking_reference.toLowerCase().includes(q) ||
         b.customer_name.toLowerCase().includes(q) ||
         b.customer_email.toLowerCase().includes(q) ||
-        b.service_name.toLowerCase().includes(q)
+        b.service_name.toLowerCase().includes(q) ||
+        b.provider_name.toLowerCase().includes(q)
       );
     }
     return true;
@@ -370,107 +424,115 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-brand-100 text-brand-800">
-              Admin Portal
+            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-800">
+              Admin Console
             </span>
-            <span className="text-xs text-slate-400">Database Live</span>
+            <span className="text-xs text-emerald-600 font-bold flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live PostgreSQL Database
+            </span>
           </div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Studio Management Dashboard
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-1">
+            Studio Operations Management
           </h1>
           <p className="text-slate-500 text-sm mt-0.5">
-            Monitor real-time reservations, configure service catalog, and manage specialist availability schedules.
+            Monitor real-time reservations, configure treatments, and manage specialist working hours.
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            fetchStats();
-            fetchBookings();
-            fetchServices();
-            fetchProviders();
-            setBannerMessage('Dashboard refreshed.');
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 shadow-xs transition-colors self-start sm:self-auto"
-        >
-          <RefreshCw className="w-4 h-4 text-slate-500" />
-          <span>Refresh Data</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={handleExportCSV}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 transition-colors shadow-2xs"
+            title="Export all bookings to CSV"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-600" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            onClick={() => {
+              fetchStats();
+              fetchBookings();
+              fetchServices();
+              fetchProviders();
+              setBannerMessage('Dashboard refreshed.');
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-xs transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Banner */}
       {bannerMessage && (
         <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-sm flex items-center justify-between animate-fade-in shadow-xs">
-          <span>{bannerMessage}</span>
+          <span className="font-semibold">{bannerMessage}</span>
           <button
             onClick={() => setBannerMessage('')}
             className="text-xs font-bold uppercase text-indigo-700 hover:text-indigo-900"
           >
-            Close
+            Dismiss
           </button>
         </div>
       )}
 
       {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         {/* Total Bookings */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Bookings</span>
-            <Calendar className="w-4 h-4 text-brand-500" />
-          </div>
-          <div className="text-3xl font-extrabold text-slate-900">
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Bookings</span>
+          <div className="text-2xl sm:text-3xl font-black text-slate-900">
             {loadingStats ? '...' : stats?.total_bookings || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">All recorded appointments</span>
+          <span className="text-[11px] text-slate-500 block">All recorded</span>
         </div>
 
         {/* Confirmed Bookings */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider">Confirmed</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-3xl font-extrabold text-emerald-600">
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Confirmed Slots</span>
+          <div className="text-2xl sm:text-3xl font-black text-emerald-600">
             {loadingStats ? '...' : stats?.confirmed_bookings || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">Active reserved slots</span>
+          <span className="text-[11px] text-emerald-700 font-semibold block">Active in DB</span>
         </div>
 
         {/* Cancelled Bookings */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider">Cancelled</span>
-            <XCircle className="w-4 h-4 text-rose-500" />
-          </div>
-          <div className="text-3xl font-extrabold text-slate-600">
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cancelled</span>
+          <div className="text-2xl sm:text-3xl font-black text-slate-500">
             {loadingStats ? '...' : stats?.cancelled_bookings || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">Released time slots</span>
+          <span className="text-[11px] text-slate-400 block">Released slots</span>
         </div>
 
-        {/* Available Services */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider">Active Services</span>
-            <Scissors className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="text-3xl font-extrabold text-slate-900">
+        {/* Active Services */}
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Treatments</span>
+          <div className="text-2xl sm:text-3xl font-black text-indigo-600">
             {loadingStats ? '...' : stats?.available_services || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">In service catalog</span>
+          <span className="text-[11px] text-slate-500 block">Catalog items</span>
         </div>
 
-        {/* Upcoming Appointments */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-2 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider">Upcoming</span>
-            <Clock className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-3xl font-extrabold text-amber-600">
+        {/* Upcoming */}
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Upcoming</span>
+          <div className="text-2xl sm:text-3xl font-black text-amber-600">
             {loadingStats ? '...' : stats?.upcoming_bookings || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">Today & future dates</span>
+          <span className="text-[11px] text-amber-700 font-semibold block">Scheduled next</span>
+        </div>
+
+        {/* Revenue */}
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1 col-span-2 sm:col-span-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Value</span>
+          <div className="text-2xl sm:text-3xl font-black text-brand-700">
+            ${totalRevenue.toFixed(0)}
+          </div>
+          <span className="text-[11px] text-brand-600 font-semibold block">Fictional booking value</span>
         </div>
       </div>
 
@@ -497,7 +559,7 @@ export default function AdminDashboardPage() {
           }`}
         >
           <Scissors className="w-4 h-4" />
-          <span>Manage Services ({services.length})</span>
+          <span>Manage Treatments ({services.length})</span>
         </button>
 
         <button
@@ -509,7 +571,7 @@ export default function AdminDashboardPage() {
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Manage Providers ({providers.length})</span>
+          <span>Manage Specialists ({providers.length})</span>
         </button>
 
         <button
@@ -521,7 +583,7 @@ export default function AdminDashboardPage() {
           }`}
         >
           <Clock className="w-4 h-4" />
-          <span>Provider Availability</span>
+          <span>Practitioner Working Hours</span>
         </button>
       </div>
 
@@ -536,10 +598,10 @@ export default function AdminDashboardPage() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search reference, client, treatment..."
+                placeholder="Search reference, client, treatment, specialist..."
                 value={bookingSearch}
                 onChange={(e) => setBookingSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
               />
             </div>
 
@@ -548,7 +610,7 @@ export default function AdminDashboardPage() {
                 <button
                   key={st}
                   onClick={() => setBookingFilterStatus(st)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap transition-colors ${
                     bookingFilterStatus === st
                       ? 'bg-slate-900 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -563,15 +625,15 @@ export default function AdminDashboardPage() {
           {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100">
+              <thead className="bg-slate-50 text-[11px] font-black text-slate-500 uppercase tracking-wider border-y border-slate-100">
                 <tr>
-                  <th className="px-4 py-3">Reference</th>
+                  <th className="px-4 py-3">Reference ID</th>
                   <th className="px-4 py-3">Client</th>
                   <th className="px-4 py-3">Service</th>
-                  <th className="px-4 py-3">Specialist</th>
+                  <th className="px-4 py-3">Practitioner</th>
                   <th className="px-4 py-3">Date & Time</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 text-right">Update Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -594,25 +656,25 @@ export default function AdminDashboardPage() {
                         {b.booking_reference}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="font-semibold text-slate-900">{b.customer_name}</div>
-                        <div className="text-xs text-slate-400">{b.customer_email}</div>
+                        <div className="font-bold text-slate-900 text-xs">{b.customer_name}</div>
+                        <div className="text-[11px] text-slate-400">{b.customer_email}</div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="font-medium text-slate-900">{b.service_name}</div>
-                        <div className="text-xs text-slate-400">{b.service_duration} mins • ${parseFloat(b.service_price).toFixed(2)}</div>
+                        <div className="font-semibold text-slate-900 text-xs">{b.service_name}</div>
+                        <div className="text-[11px] text-slate-400">{b.service_duration}m • ${parseFloat(b.service_price).toFixed(2)}</div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="text-slate-900 font-medium">{b.provider_name}</div>
+                        <div className="text-slate-900 font-semibold text-xs">{b.provider_name}</div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="font-semibold text-slate-900">{b.appointment_date?.substring(0, 10)}</div>
-                        <div className="text-xs text-brand-600 font-medium">
+                        <div className="font-bold text-slate-900 text-xs">{b.appointment_date?.substring(0, 10)}</div>
+                        <div className="text-[11px] text-brand-600 font-semibold">
                           {b.formatted_start_time} - {b.formatted_end_time}
                         </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             b.status === 'confirmed'
                               ? 'bg-emerald-100 text-emerald-800'
                               : b.status === 'cancelled'
@@ -628,13 +690,13 @@ export default function AdminDashboardPage() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleUpdateBookingStatus(b.id, 'completed')}
-                              className="px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold"
+                              className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-bold"
                             >
                               Complete
                             </button>
                             <button
                               onClick={() => handleUpdateBookingStatus(b.id, 'cancelled')}
-                              className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold"
                             >
                               Cancel
                             </button>
@@ -656,7 +718,7 @@ export default function AdminDashboardPage() {
       {activeTab === 'services' && (
         <div className="space-y-6 animate-fade-in">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Services Catalog</h2>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Services Catalog ({services.length})</h2>
             <button
               onClick={handleOpenAddService}
               className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-colors"
@@ -668,7 +730,7 @@ export default function AdminDashboardPage() {
 
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+              <thead className="bg-slate-50 text-[11px] font-black text-slate-500 uppercase tracking-wider border-b border-slate-100">
                 <tr>
                   <th className="px-6 py-4">Service</th>
                   <th className="px-6 py-4">Category</th>
@@ -731,7 +793,7 @@ export default function AdminDashboardPage() {
       {activeTab === 'providers' && (
         <div className="space-y-6 animate-fade-in">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Specialist Practitioners</h2>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Specialist Practitioners ({providers.length})</h2>
             <button
               onClick={handleOpenAddProvider}
               className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-colors"
@@ -741,26 +803,26 @@ export default function AdminDashboardPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {providers.map((p) => (
               <div
                 key={p.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center justify-between gap-4"
+                className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs flex items-center justify-between gap-4"
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
                   <img
-                    src={p.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80'}
+                    src={p.avatar_url}
                     alt={p.name}
                     className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200"
                   />
                   <div className="min-w-0">
-                    <h4 className="font-bold text-slate-900 text-base truncate">{p.name}</h4>
+                    <h4 className="font-bold text-slate-900 text-sm truncate">{p.name}</h4>
                     <p className="text-xs text-brand-600 font-semibold truncate">{p.specialization}</p>
-                    <p className="text-xs text-slate-400 truncate">{p.email} • {p.phone || 'No phone'}</p>
+                    <p className="text-[11px] text-slate-400 truncate">{p.email}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     onClick={() => handleOpenEditProvider(p)}
                     className="p-2 rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-100 transition-colors"
@@ -789,7 +851,7 @@ export default function AdminDashboardPage() {
             <div>
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">Weekly Working Schedules</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Configure days of the week, shift start times, and end times for each practitioner.
+                Configure shift hours and working days for each practitioner.
               </p>
             </div>
 
@@ -802,11 +864,11 @@ export default function AdminDashboardPage() {
                   const found = providers.find((p) => p.id === parseInt(e.target.value, 10));
                   setSelectedProviderForAvail(found);
                 }}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden bg-slate-50"
               >
                 {providers.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {p.name} ({p.specialization})
                   </option>
                 ))}
               </select>
@@ -873,7 +935,7 @@ export default function AdminDashboardPage() {
                             : 'bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {daySchedule.is_available ? 'Available' : 'Day Off'}
+                        {daySchedule.is_available ? 'Working' : 'Day Off'}
                       </span>
                     </div>
                   </div>
@@ -884,7 +946,7 @@ export default function AdminDashboardPage() {
                 <button
                   disabled={savingAvail}
                   onClick={handleSaveSchedules}
-                  className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs transition-colors text-sm"
+                  className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs transition-colors text-xs"
                 >
                   <Check className="w-4 h-4" />
                   <span>{savingAvail ? 'Saving...' : 'Save Weekly Schedule'}</span>
@@ -895,24 +957,22 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ============================================================== */}
       {/* SERVICE MODAL */}
-      {/* ============================================================== */}
       <Modal
         isOpen={serviceModalOpen}
         onClose={() => setServiceModalOpen(false)}
-        title={editingService ? 'Edit Service' : 'Add New Service'}
+        title={editingService ? 'Edit Treatment' : 'Add New Treatment'}
       >
         <form onSubmit={handleSaveService} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Service Name *</label>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Treatment Name *</label>
             <input
               type="text"
               required
               value={serviceForm.name}
               onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
-              placeholder="e.g. Deep Conditioning Spa"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+              placeholder="e.g. Deluxe Scalp Treatment"
             />
           </div>
 
@@ -922,8 +982,8 @@ export default function AdminDashboardPage() {
               rows={2}
               value={serviceForm.description}
               onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
-              placeholder="Brief description of the service..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+              placeholder="Full description of what this treatment includes..."
             />
           </div>
 
@@ -937,7 +997,7 @@ export default function AdminDashboardPage() {
                 required
                 value={serviceForm.duration}
                 onChange={(e) => setServiceForm({ ...serviceForm, duration: parseInt(e.target.value, 10) })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
               />
             </div>
 
@@ -950,7 +1010,7 @@ export default function AdminDashboardPage() {
                 required
                 value={serviceForm.price}
                 onChange={(e) => setServiceForm({ ...serviceForm, price: parseFloat(e.target.value) })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
               />
             </div>
           </div>
@@ -960,7 +1020,7 @@ export default function AdminDashboardPage() {
             <select
               value={serviceForm.category}
               onChange={(e) => setServiceForm({ ...serviceForm, category: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden bg-slate-50"
             >
               <option value="Hair Care">Hair Care</option>
               <option value="Skincare">Skincare</option>
@@ -968,6 +1028,17 @@ export default function AdminDashboardPage() {
               <option value="Technical">Technical</option>
               <option value="General">General</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Image URL</label>
+            <input
+              type="url"
+              value={serviceForm.image_url}
+              onChange={(e) => setServiceForm({ ...serviceForm, image_url: e.target.value })}
+              placeholder="https://images.unsplash.com/..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+            />
           </div>
 
           <div className="flex items-center gap-2">
@@ -979,7 +1050,7 @@ export default function AdminDashboardPage() {
               className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500"
             />
             <label htmlFor="srvActive" className="text-sm font-semibold text-slate-800">
-              Active (Visible in client booking menu)
+              Active in Client Booking Menu
             </label>
           </div>
 
@@ -995,15 +1066,13 @@ export default function AdminDashboardPage() {
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs"
             >
-              {editingService ? 'Update Service' : 'Save Service'}
+              {editingService ? 'Update Treatment' : 'Save Treatment'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* ============================================================== */}
       {/* PROVIDER MODAL */}
-      {/* ============================================================== */}
       <Modal
         isOpen={providerModalOpen}
         onClose={() => setProviderModalOpen(false)}
@@ -1017,7 +1086,7 @@ export default function AdminDashboardPage() {
               required
               value={providerForm.name}
               onChange={(e) => setProviderForm({ ...providerForm, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
               placeholder="e.g. Dr. Maya Patel"
             />
           </div>
@@ -1029,20 +1098,20 @@ export default function AdminDashboardPage() {
               required
               value={providerForm.specialization}
               onChange={(e) => setProviderForm({ ...providerForm, specialization: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
               placeholder="e.g. Master Stylist & Colorist"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Email Address *</label>
+              <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Email *</label>
               <input
                 type="email"
                 required
                 value={providerForm.email}
                 onChange={(e) => setProviderForm({ ...providerForm, email: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
                 placeholder="maya@luxestudio.demo"
               />
             </div>
@@ -1053,10 +1122,21 @@ export default function AdminDashboardPage() {
                 type="text"
                 value={providerForm.phone}
                 onChange={(e) => setProviderForm({ ...providerForm, phone: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
                 placeholder="+1 555-123-4567"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Avatar Image URL</label>
+            <input
+              type="url"
+              value={providerForm.avatar_url}
+              onChange={(e) => setProviderForm({ ...providerForm, avatar_url: e.target.value })}
+              placeholder="https://images.unsplash.com/..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+            />
           </div>
 
           <div className="flex items-center gap-2">
@@ -1084,7 +1164,7 @@ export default function AdminDashboardPage() {
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs"
             >
-              {editingProvider ? 'Update Practitioner' : 'Save Practitioner'}
+              {editingProvider ? 'Update Specialist' : 'Save Specialist'}
             </button>
           </div>
         </form>
