@@ -9,6 +9,7 @@
     "test": "jest --runInBand --detectOpenHandles --forceExit",
     "db:init": "node ../database/setup-db.js",
     "db:seed": "node ../database/setup-db.js --seed",
+    "admin:create": "node ../database/create-admin.js",
     "db:start": "node ../database/db-runner.js start",
     "db:stop": "node ../database/db-runner.js stop"
   },
@@ -21,11 +22,13 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-validator": "^7.2.1",
     "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.3",
     "morgan": "^1.10.0",
     "pg": "^8.13.1"
   },

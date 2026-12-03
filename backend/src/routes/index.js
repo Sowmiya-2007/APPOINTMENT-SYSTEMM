@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 
+const authRoutes = require('./authRoutes');
+const adminRoutes = require('./adminRoutes');
+const customerRoutes = require('./customerRoutes');
 const servicesRoutes = require('./servicesRoutes');
 const providersRoutes = require('./providersRoutes');
 const availabilityRoutes = require('./availabilityRoutes');
@@ -15,6 +18,9 @@ router.get('/health', (req, res) => {
   });
 });
 
+router.use('/auth', authRoutes);
+router.use('/admin', adminRoutes);
+router.use('/customer', customerRoutes);
 router.use('/services', servicesRoutes);
 router.use('/providers', providersRoutes);
 router.use('/availability', availabilityRoutes);

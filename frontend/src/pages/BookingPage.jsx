@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import {
-  Calendar as CalendarIcon,
   Clock,
   User,
-  Scissors,
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
@@ -13,7 +11,6 @@ import {
   Copy,
   Check,
   ShieldCheck,
-  Sparkles,
   Phone,
   Mail,
   FileText,
@@ -23,22 +20,21 @@ import {
   Sun,
   Sunset,
   CalendarPlus,
-  Download,
-  Share2
+  Download
 } from 'lucide-react';
 import bookingApi from '../services/api';
+import SafeImage from '../components/SafeImage';
+import { useAuth } from '../context/AuthContext';
 
 export default function BookingPage() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { user, isAuthenticated, isCustomer } = useAuth();
 
-  // Wizard step
   const [currentStep, setCurrentStep] = useState(1);
   const [services, setServices] = useState([]);
   const [providers, setProviders] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
 
-  // Selections
   const [selectedService, setSelectedService] = useState(null);
   const [selectedProvider, setSelectedProvider] = useState(null);
   const [selectedDate, setSelectedDate] = useState('');
@@ -46,24 +42,33 @@ export default function BookingPage() {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotMessage, setSlotMessage] = useState('');
-  const [activeSlotTimeOfDay, setActiveSlotTimeOfDay] = useState('all'); // 'all', 'morning', 'afternoon', 'evening'
+  const [activeSlotTimeOfDay, setActiveSlotTimeOfDay] = useState('all');
 
-  // Customer Form
   const [formData, setFormData] = useState({
-    customer_name: 'Alex Morgan',
-    customer_email: 'alex.morgan@example.com',
-    customer_phone: '+1 555-234-5678',
+    customer_name: '',
+    customer_email: '',
+    customer_phone: '',
     notes: '',
   });
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState(null);
 
-  // Booking Result
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
 
-  // Generate date helper strings
+  // Pre-fill contact fields when user is authenticated
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      setFormData((prev) => ({
+        ...prev,
+        customer_name: prev.customer_name || user.name || '',
+        customer_email: prev.customer_email || user.email || '',
+        customer_phone: prev.customer_phone || user.phone || '',
+      }));
+    }
+  }, [isAuthenticated, user]);
+
   const today = new Date();
   const getOffsetDateStr = (days) => {
     const d = new Date();
@@ -76,7 +81,6 @@ export default function BookingPage() {
 
   const todayStr = getOffsetDateStr(0);
 
-  // Quick date selector options
   const quickDates = [
     { label: 'Today', date: getOffsetDateStr(0) },
     { label: 'Tomorrow', date: getOffsetDateStr(1) },
@@ -86,15 +90,7 @@ export default function BookingPage() {
     { label: '+5 Days', date: getOffsetDateStr(5) },
   ];
 
-  // Demo customers for 1-click test fill
-  const demoCustomers = [
-    { name: 'Alex Morgan', email: 'alex.morgan@example.com', phone: '+1 555-234-5678' },
-    { name: 'Jordan Reed', email: 'jordan.reed@example.com', phone: '+1 555-345-6789' },
-    { name: 'Taylor Swift', email: 'taylor.swift@example.com', phone: '+1 555-456-7890' },
-    { name: 'Sam Rivera', email: 'sam.rivera@example.com', phone: '+1 555-567-8901' },
-  ];
-
-  // 1. Initial Data Fetch
+  // Initial Data Fetch
   useEffect(() => {
     async function initData() {
       try {
@@ -111,7 +107,7 @@ export default function BookingPage() {
             const found = servicesRes.data.find((s) => s.id === parseInt(preselectedServiceId, 10));
             if (found) {
               setSelectedService(found);
-              setCurrentStep(2); // Auto advance to specialist
+              setCurrentStep(2);
             }
           }
         }
@@ -123,7 +119,7 @@ export default function BookingPage() {
             const foundP = providersRes.data.find((p) => p.id === parseInt(preselectedProviderId, 10));
             if (foundP) {
               setSelectedProvider(foundP);
-              setCurrentStep(3); // Auto advance to date
+              setCurrentStep(3);
             }
           }
         }
@@ -136,7 +132,7 @@ export default function BookingPage() {
     initData();
   }, [searchParams]);
 
-  // 2. Fetch Availability Slots
+  // Fetch Availability Slots
   useEffect(() => {
     async function fetchSlots() {
       if (!selectedService || !selectedProvider || !selectedDate) {
@@ -159,7 +155,9 @@ export default function BookingPage() {
 
         if (res.success && res.data) {
           setAvailableSlots(res.data.slots || []);
-          if (!res.data.is_working_day) {
+          if (res.data.is_past) {
+            setSlotMessage('Selected date is in the past. Please choose today or a future date.');
+          } else if (!res.data.is_working_day) {
             setSlotMessage(res.data.message || 'Provider does not work on this day.');
           } else if (res.data.slots.length === 0) {
             setSlotMessage('No slots are available for the selected date.');
@@ -175,7 +173,6 @@ export default function BookingPage() {
     fetchSlots();
   }, [selectedService, selectedProvider, selectedDate]);
 
-  // Filter slots by Time of Day
   const getSlotHour = (timeStr) => parseInt(timeStr.split(':')[0], 10);
 
   const morningSlots = availableSlots.filter((s) => getSlotHour(s.start_time) < 12);
@@ -193,7 +190,6 @@ export default function BookingPage() {
       ? eveningSlots
       : availableSlots;
 
-  // Handle Input Changes
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -202,17 +198,6 @@ export default function BookingPage() {
     }
   };
 
-  const handleUseDemoCustomer = (customer) => {
-    setFormData({
-      customer_name: customer.name,
-      customer_email: customer.email,
-      customer_phone: customer.phone,
-      notes: 'Quick demo booking verification',
-    });
-    setFormErrors({});
-  };
-
-  // Form Validation
   const validateForm = () => {
     const errors = {};
     if (!formData.customer_name.trim()) {
@@ -230,14 +215,13 @@ export default function BookingPage() {
     if (!formData.customer_phone.trim()) {
       errors.customer_phone = 'Phone number is required.';
     } else if (!/^[\+]?[(]?[0-9]{1,4}[)]?[-\s\./0-9]{6,15}$/.test(formData.customer_phone)) {
-      errors.customer_phone = 'Please enter a valid phone number.';
+      errors.customer_phone = 'Please enter a valid phone number (e.g. +1 555-234-5678).';
     }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  // Submit Booking
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -262,13 +246,15 @@ export default function BookingPage() {
         notes: formData.notes,
       };
 
-      const res = await bookingApi.createBooking(payload);
+      const res = isCustomer
+        ? await bookingApi.createCustomerAppointment(payload)
+        : await bookingApi.createBooking(payload);
 
       if (res.success && res.data) {
         setConfirmedBooking(res.data);
         confetti({
-          particleCount: 120,
-          spread: 80,
+          particleCount: 100,
+          spread: 75,
           origin: { y: 0.6 },
         });
       }
@@ -279,7 +265,6 @@ export default function BookingPage() {
     }
   };
 
-  // Copy reference ID
   const handleCopyReference = () => {
     if (confirmedBooking?.booking_reference) {
       navigator.clipboard.writeText(confirmedBooking.booking_reference);
@@ -288,7 +273,6 @@ export default function BookingPage() {
     }
   };
 
-  // Download receipt / summary
   const handleDownloadReceipt = () => {
     if (!confirmedBooking) return;
     const content = `
@@ -315,9 +299,6 @@ CUSTOMER DETAILS:
 - Name: ${confirmedBooking.customer_name}
 - Email: ${confirmedBooking.customer_email}
 - Phone: ${confirmedBooking.customer_phone}
-
-Cancellation Policy:
-- Free cancellation available anytime via the Customer Portal.
 ===================================================
 Thank you for choosing AuraCare Studio!
 `;
@@ -330,7 +311,6 @@ Thank you for choosing AuraCare Studio!
     URL.revokeObjectURL(url);
   };
 
-  // Google Calendar URL generator
   const getGoogleCalendarUrl = () => {
     if (!confirmedBooking) return '#';
     const title = encodeURIComponent(`AuraCare Studio: ${confirmedBooking.service_name}`);
@@ -350,36 +330,33 @@ Thank you for choosing AuraCare Studio!
     { number: 4, title: 'Confirm', completed: !!confirmedBooking },
   ];
 
-  // ==========================================
-  // CONFIRMATION SUCCESS VIEW
-  // ==========================================
+  // Confirmation Screen
   if (confirmedBooking) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-12 animate-fade-in">
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden">
-          {/* Header Banner */}
           <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 p-8 sm:p-10 text-center text-white relative">
             <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center mx-auto mb-4 border border-white/30 shadow-lg">
               <CheckCircle2 className="w-10 h-10 text-white" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Appointment Guaranteed!</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Appointment Confirmed!</h1>
             <p className="text-emerald-100 text-sm mt-1 max-w-md mx-auto">
-              Your appointment is stored in PostgreSQL and your slot is permanently reserved.
+              Your appointment is saved in PostgreSQL and your time slot is permanently reserved.
             </p>
           </div>
 
-          {/* Reference Card */}
           <div className="p-6 sm:p-8 space-y-6">
             <div className="p-5 rounded-2xl bg-brand-50/50 border border-brand-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                  Unique Booking Reference ID
+                  Booking Reference ID
                 </span>
                 <span className="text-2xl sm:text-3xl font-mono font-black text-brand-700 tracking-wider">
                   {confirmedBooking.booking_reference}
                 </span>
               </div>
               <button
+                type="button"
                 onClick={handleCopyReference}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-xs transition-colors"
               >
@@ -388,7 +365,6 @@ Thank you for choosing AuraCare Studio!
               </button>
             </div>
 
-            {/* Appointment Details Grid */}
             <div className="space-y-4">
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                 <FileText className="w-4 h-4 text-brand-600" />
@@ -430,7 +406,6 @@ Thank you for choosing AuraCare Studio!
               </div>
             </div>
 
-            {/* Quick Calendar & Receipt Actions */}
             <div className="flex flex-wrap gap-3 pt-2">
               <a
                 href={getGoogleCalendarUrl()}
@@ -443,6 +418,7 @@ Thank you for choosing AuraCare Studio!
               </a>
 
               <button
+                type="button"
                 onClick={handleDownloadReceipt}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
               >
@@ -451,24 +427,23 @@ Thank you for choosing AuraCare Studio!
               </button>
             </div>
 
-            {/* Customer Details */}
             <div className="pt-4 border-t border-slate-100 text-xs text-slate-600 flex flex-wrap gap-4">
               <span>Client: <strong className="text-slate-900">{confirmedBooking.customer_name}</strong></span>
               <span>Email: <strong className="text-slate-900">{confirmedBooking.customer_email}</strong></span>
               <span>Phone: <strong className="text-slate-900">{confirmedBooking.customer_phone}</strong></span>
             </div>
 
-            {/* Bottom Actions */}
             <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
               <Link
-                to="/my-bookings"
+                to={isCustomer ? '/customer/dashboard' : '/customer/login'}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-bold px-7 py-3.5 rounded-2xl shadow-md text-sm"
               >
-                <span>View in My Bookings</span>
+                <span>{isCustomer ? 'View My Appointments' : 'Sign In to View Bookings'}</span>
                 <ChevronRight className="w-4 h-4" />
               </Link>
 
               <button
+                type="button"
                 onClick={() => {
                   setConfirmedBooking(null);
                   setCurrentStep(1);
@@ -488,30 +463,27 @@ Thank you for choosing AuraCare Studio!
     );
   }
 
-  // ==========================================
-  // MAIN WIZARD
-  // ==========================================
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Title */}
       <div className="text-center max-w-2xl mx-auto space-y-2">
-        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Schedule Your Treatment</h1>
-        <p className="text-slate-600 text-sm">Follow the guided steps below to secure your guaranteed appointment slot.</p>
+        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Schedule Your Appointment</h1>
+        <p className="text-slate-600 text-sm">Follow the guided steps below to reserve a guaranteed time slot.</p>
       </div>
 
-      {/* Progress Bar */}
+      {/* Step Indicator */}
       <div className="max-w-3xl mx-auto">
         <div className="grid grid-cols-4 gap-2">
           {steps.map((st) => {
             const isCurrent = currentStep === st.number;
             const isDone = currentStep > st.number;
             return (
-              <div
+              <button
                 key={st.number}
+                type="button"
                 onClick={() => {
                   if (st.number < currentStep) setCurrentStep(st.number);
                 }}
-                className="flex flex-col items-center cursor-pointer group"
+                className="flex flex-col items-center group focus:outline-hidden"
               >
                 <div
                   className={`w-9 h-9 rounded-2xl flex items-center justify-center text-xs font-bold transition-all mb-1 ${
@@ -531,37 +503,35 @@ Thank you for choosing AuraCare Studio!
                 >
                   {st.title}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Side: Step Content */}
         <div className="lg:col-span-2 space-y-6">
-          {/* STEP 1: SELECT SERVICE */}
+          {/* STEP 1: SERVICE */}
           {currentStep === 1 && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-6 animate-fade-in">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 tracking-tight">Step 1: Select a Service</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Select the desired treatment from our studio menu.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Select the treatment you wish to schedule.</p>
                 </div>
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
-                  {services.length} Treatments Available
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700 shrink-0">
+                  {services.length} Available
                 </span>
               </div>
 
               {loadingData ? (
                 <div className="space-y-3">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-20 bg-slate-100 rounded-2xl animate-pulse"></div>
+                    <div key={i} className="h-20 bg-slate-100 rounded-2xl animate-pulse" />
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[500px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[520px] overflow-y-auto pr-1">
                   {services.map((service) => {
                     const isSelected = selectedService?.id === service.id;
                     return (
@@ -574,10 +544,10 @@ Thank you for choosing AuraCare Studio!
                             : 'border-slate-200/80 hover:border-brand-300 hover:bg-slate-50/60'
                         }`}
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-start justify-between">
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
                             <h3 className="font-bold text-slate-900 text-sm">{service.name}</h3>
-                            <span className="font-black text-brand-700 text-sm">
+                            <span className="font-black text-brand-700 text-sm shrink-0">
                               ${parseFloat(service.price).toFixed(2)}
                             </span>
                           </div>
@@ -602,6 +572,7 @@ Thank you for choosing AuraCare Studio!
 
               <div className="pt-4 border-t border-slate-100 flex justify-end">
                 <button
+                  type="button"
                   disabled={!selectedService}
                   onClick={() => setCurrentStep(2)}
                   className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl shadow-xs transition-all text-sm"
@@ -613,7 +584,7 @@ Thank you for choosing AuraCare Studio!
             </div>
           )}
 
-          {/* STEP 2: SELECT PROVIDER */}
+          {/* STEP 2: PROVIDER */}
           {currentStep === 2 && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-6 animate-fade-in">
               <div className="flex items-center justify-between">
@@ -622,6 +593,7 @@ Thank you for choosing AuraCare Studio!
                   <p className="text-xs text-slate-500 mt-0.5">Choose your practitioner for this session.</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setCurrentStep(1)}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1"
                 >
@@ -642,15 +614,17 @@ Thank you for choosing AuraCare Studio!
                           : 'border-slate-200/80 hover:border-brand-300 hover:bg-slate-50/60'
                       }`}
                     >
-                      <img
+                      <SafeImage
                         src={provider.avatar_url}
                         alt={provider.name}
+                        variant="avatar"
+                        fallbackName={provider.name}
                         className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200"
                       />
                       <div className="space-y-0.5 flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <h4 className="font-bold text-slate-900 text-sm truncate">{provider.name}</h4>
-                          <span className="flex items-center gap-0.5 text-xs font-bold text-amber-500">
+                          <span className="flex items-center gap-0.5 text-xs font-bold text-amber-500 shrink-0">
                             <Star className="w-3.5 h-3.5 fill-amber-400" />
                             {provider.rating}
                           </span>
@@ -665,6 +639,7 @@ Thank you for choosing AuraCare Studio!
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                 <button
+                  type="button"
                   onClick={() => setCurrentStep(1)}
                   className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600 hover:text-slate-900 px-4 py-2"
                 >
@@ -673,26 +648,28 @@ Thank you for choosing AuraCare Studio!
                 </button>
 
                 <button
+                  type="button"
                   disabled={!selectedProvider}
                   onClick={() => setCurrentStep(3)}
                   className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl shadow-xs transition-all text-sm"
                 >
-                  <span>Pick Date & Time</span>
+                  <span>Pick Date &amp; Time</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 3: SELECT DATE & TIME SLOT */}
+          {/* STEP 3: DATE & TIME SLOT */}
           {currentStep === 3 && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-6 animate-fade-in">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">Step 3: Select Date & Time</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Real-time availability computed against current bookings.</p>
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">Step 3: Select Date &amp; Time</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Live availability computed against active reservations.</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setCurrentStep(2)}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1"
                 >
@@ -700,10 +677,9 @@ Thank you for choosing AuraCare Studio!
                 </button>
               </div>
 
-              {/* Quick Date Pills */}
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Select Date (Quick Select or Pick Calendar)
+                  Select Date (Quick Pick or Calendar)
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {quickDates.map((qd) => (
@@ -722,7 +698,7 @@ Thank you for choosing AuraCare Studio!
                   ))}
                 </div>
 
-                <div className="pt-2">
+                <div>
                   <input
                     type="date"
                     min={todayStr}
@@ -733,16 +709,14 @@ Thank you for choosing AuraCare Studio!
                 </div>
               </div>
 
-              {/* Time Slots Area */}
-              <div className="space-y-4 pt-2 border-t border-slate-100">
+              <div className="space-y-4 pt-3 border-t border-slate-100">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Available Time Slots {selectedDate && `for ${selectedDate}`}
+                    Time Slots {selectedDate && `for ${selectedDate}`}
                   </label>
 
-                  {/* Morning/Afternoon/Evening Filters */}
                   {availableSlots.length > 0 && (
-                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold self-start sm:self-auto">
+                    <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold self-start sm:self-auto">
                       <button
                         type="button"
                         onClick={() => setActiveSlotTimeOfDay('all')}
@@ -775,6 +749,28 @@ Thank you for choosing AuraCare Studio!
                   )}
                 </div>
 
+                {/* Slot Availability Legend */}
+                {availableSlots.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-500">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-white border-2 border-emerald-400 inline-block" />
+                      Available
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-brand-600 inline-block" />
+                      Selected
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-rose-100 border border-rose-300 inline-block" />
+                      Booked / Occupied
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-slate-200 inline-block" />
+                      Past
+                    </span>
+                  </div>
+                )}
+
                 {!selectedDate ? (
                   <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-sm">
                     Please pick a date above to display available time slots.
@@ -782,7 +778,7 @@ Thank you for choosing AuraCare Studio!
                 ) : loadingSlots ? (
                   <div className="p-8 text-center text-brand-600 text-sm flex items-center justify-center gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Calculating real-time availability in database...</span>
+                    <span>Checking real-time availability...</span>
                   </div>
                 ) : slotMessage ? (
                   <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center gap-2">
@@ -798,18 +794,22 @@ Thank you for choosing AuraCare Studio!
                     {displayedSlots.map((slot, index) => {
                       const isSelected = selectedSlot?.start_time === slot.start_time;
                       const isAvail = slot.is_available;
+                      const isBooked = slot.status === 'booked';
 
                       return (
                         <button
                           key={index}
+                          type="button"
                           disabled={!isAvail}
                           onClick={() => setSelectedSlot(slot)}
-                          className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-center relative ${
+                          className={`p-3 rounded-2xl border-2 text-center transition-all flex flex-col items-center justify-center ${
                             !isAvail
-                              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                              ? isBooked
+                                ? 'bg-rose-50/70 border-rose-200 text-rose-400 cursor-not-allowed opacity-80'
+                                : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
                               : isSelected
                               ? 'border-brand-600 bg-brand-600 text-white font-bold shadow-md shadow-brand-500/25 scale-[1.02]'
-                              : 'bg-white border-slate-200 text-slate-800 hover:border-brand-400 hover:bg-brand-50/50'
+                              : 'bg-white border-emerald-200 text-slate-800 hover:border-brand-500 hover:bg-brand-50/50'
                           }`}
                         >
                           <span className="text-xs font-bold">{slot.display_time}</span>
@@ -817,8 +817,12 @@ Thank you for choosing AuraCare Studio!
                             {slot.display_end}
                           </span>
                           {!isAvail && (
-                            <span className="text-[9px] font-bold uppercase mt-1 px-1.5 py-0.2 rounded bg-slate-200 text-slate-600">
-                              {slot.reason || 'Booked'}
+                            <span
+                              className={`text-[9px] font-bold uppercase mt-1 px-1.5 py-0.5 rounded ${
+                                isBooked ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {slot.reason || 'Unavailable'}
                             </span>
                           )}
                         </button>
@@ -830,6 +834,7 @@ Thank you for choosing AuraCare Studio!
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                 <button
+                  type="button"
                   onClick={() => setCurrentStep(2)}
                   className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600 hover:text-slate-900 px-4 py-2"
                 >
@@ -838,11 +843,12 @@ Thank you for choosing AuraCare Studio!
                 </button>
 
                 <button
+                  type="button"
                   disabled={!selectedDate || !selectedSlot}
                   onClick={() => setCurrentStep(4)}
                   className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl shadow-xs transition-all text-sm"
                 >
-                  <span>Review & Customer Info</span>
+                  <span>Review &amp; Customer Info</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -854,10 +860,15 @@ Thank you for choosing AuraCare Studio!
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-6 animate-fade-in">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">Step 4: Customer Details</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Please provide your contact details for reservation.</p>
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">Step 4: Customer Information</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {isAuthenticated
+                      ? 'Your account contact details are pre-filled below. You may adjust them if booking for someone else.'
+                      : 'Please enter your contact details for booking confirmation.'}
+                  </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setCurrentStep(3)}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1"
                 >
@@ -865,119 +876,102 @@ Thank you for choosing AuraCare Studio!
                 </button>
               </div>
 
-              {/* 1-Click Fill Demo Customer Bar */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                  ⚡ 1-Click Demo Profiles (Instant Fill):
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {demoCustomers.map((c) => (
-                    <button
-                      key={c.email}
-                      type="button"
-                      onClick={() => handleUseDemoCustomer(c)}
-                      className={`text-xs px-3 py-1.5 rounded-xl border font-semibold transition-colors ${
-                        formData.customer_email === c.email
-                          ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      {c.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {bookingError && (
-                <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5">
+                <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5">
                   <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 mt-0.5" />
                   <div>
-                    <span className="font-bold block">Booking Error</span>
+                    <span className="font-bold block">Unable to Complete Booking</span>
                     <span>{bookingError}</span>
                   </div>
                 </div>
               )}
 
-              <form onSubmit={handleBookingSubmit} className="space-y-4">
-                {/* Name */}
+              <form onSubmit={handleBookingSubmit} noValidate className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <label htmlFor="bk-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Full Name <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="bk-name"
                       type="text"
                       name="customer_name"
                       value={formData.customer_name}
                       onChange={handleInputChange}
                       placeholder="e.g. Alex Morgan"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm font-medium focus:outline-hidden ${
-                        formErrors.customer_name ? 'border-rose-400' : 'border-slate-300 focus:ring-2 focus:ring-brand-500/20'
+                        formErrors.customer_name
+                          ? 'border-rose-400 focus:ring-2 focus:ring-rose-200'
+                          : 'border-slate-300 focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500'
                       }`}
                     />
                   </div>
-                  {formErrors.customer_name && <p className="text-xs text-rose-500">{formErrors.customer_name}</p>}
+                  {formErrors.customer_name && <p className="text-xs text-rose-600 font-medium">{formErrors.customer_name}</p>}
                 </div>
 
-                {/* Email */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <label htmlFor="bk-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Email Address <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="bk-email"
                       type="email"
                       name="customer_email"
                       value={formData.customer_email}
                       onChange={handleInputChange}
                       placeholder="e.g. alex.morgan@example.com"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm font-medium focus:outline-hidden ${
-                        formErrors.customer_email ? 'border-rose-400' : 'border-slate-300 focus:ring-2 focus:ring-brand-500/20'
+                        formErrors.customer_email
+                          ? 'border-rose-400 focus:ring-2 focus:ring-rose-200'
+                          : 'border-slate-300 focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500'
                       }`}
                     />
                   </div>
-                  {formErrors.customer_email && <p className="text-xs text-rose-500">{formErrors.customer_email}</p>}
+                  {formErrors.customer_email && <p className="text-xs text-rose-600 font-medium">{formErrors.customer_email}</p>}
                 </div>
 
-                {/* Phone */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <label htmlFor="bk-phone" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Phone Number <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="bk-phone"
                       type="tel"
                       name="customer_phone"
                       value={formData.customer_phone}
                       onChange={handleInputChange}
                       placeholder="e.g. +1 555-234-5678"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm font-medium focus:outline-hidden ${
-                        formErrors.customer_phone ? 'border-rose-400' : 'border-slate-300 focus:ring-2 focus:ring-brand-500/20'
+                        formErrors.customer_phone
+                          ? 'border-rose-400 focus:ring-2 focus:ring-rose-200'
+                          : 'border-slate-300 focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500'
                       }`}
                     />
                   </div>
-                  {formErrors.customer_phone && <p className="text-xs text-rose-500">{formErrors.customer_phone}</p>}
+                  {formErrors.customer_phone && <p className="text-xs text-rose-600 font-medium">{formErrors.customer_phone}</p>}
                 </div>
 
-                {/* Notes */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <label htmlFor="bk-notes" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Special Requests (Optional)
                   </label>
                   <textarea
+                    id="bk-notes"
                     rows={2}
                     name="notes"
                     value={formData.notes}
                     onChange={handleInputChange}
-                    placeholder="Specific requests, allergies, or styling preferences..."
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+                    placeholder="Specific requests, preferences, or notes..."
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
                   />
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setCurrentStep(3)}
@@ -990,17 +984,17 @@ Thank you for choosing AuraCare Studio!
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold px-8 py-3.5 rounded-2xl shadow-md text-sm transition-all"
+                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold px-7 py-3.5 rounded-2xl shadow-md text-sm transition-all"
                   >
                     {submitting ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Securing Slot in DB...</span>
+                        <span>Securing Slot...</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Confirm & Lock Appointment</span>
+                        <span>Confirm Booking</span>
                       </>
                     )}
                   </button>
@@ -1010,7 +1004,7 @@ Thank you for choosing AuraCare Studio!
           )}
         </div>
 
-        {/* Right Side: Live Summary Card */}
+        {/* Live Summary Sidebar */}
         <div className="space-y-6">
           <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5 sticky top-24">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -1020,16 +1014,15 @@ Thank you for choosing AuraCare Studio!
               </span>
             </div>
 
-            {/* Service */}
             <div className="space-y-1">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Service</span>
               {selectedService ? (
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900 text-sm">{selectedService.name}</p>
                     <p className="text-xs text-slate-500">{selectedService.duration} mins session</p>
                   </div>
-                  <span className="font-bold text-slate-900 text-sm">
+                  <span className="font-bold text-slate-900 text-sm shrink-0">
                     ${parseFloat(selectedService.price).toFixed(2)}
                   </span>
                 </div>
@@ -1038,7 +1031,6 @@ Thank you for choosing AuraCare Studio!
               )}
             </div>
 
-            {/* Specialist */}
             <div className="space-y-1 pt-3 border-t border-slate-100">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Practitioner</span>
               {selectedProvider ? (
@@ -1051,9 +1043,8 @@ Thank you for choosing AuraCare Studio!
               )}
             </div>
 
-            {/* Date & Time */}
             <div className="space-y-1 pt-3 border-t border-slate-100">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Date & Time</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Date &amp; Time</span>
               {selectedDate && selectedSlot ? (
                 <div>
                   <p className="font-bold text-slate-900 text-sm">{selectedDate}</p>
@@ -1064,14 +1055,13 @@ Thank you for choosing AuraCare Studio!
               ) : selectedDate ? (
                 <div>
                   <p className="font-bold text-slate-900 text-sm">{selectedDate}</p>
-                  <p className="text-xs text-slate-400 italic">Select slot</p>
+                  <p className="text-xs text-slate-400 italic">Select a time slot</p>
                 </div>
               ) : (
                 <p className="text-xs text-slate-400 italic">Not selected yet</p>
               )}
             </div>
 
-            {/* Total */}
             <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
               <div>
                 <span className="text-xs text-slate-500 block">Total Due at Studio</span>

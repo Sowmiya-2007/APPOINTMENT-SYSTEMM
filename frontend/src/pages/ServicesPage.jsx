@@ -6,25 +6,21 @@ import {
   Search,
   Filter,
   ArrowRight,
-  Check,
   Tag,
-  Scissors,
-  Eye,
-  X,
-  SlidersHorizontal,
-  ChevronRight
+  Eye
 } from 'lucide-react';
 import bookingApi from '../services/api';
 import Modal from '../components/Modal';
 import EmptyState from '../components/EmptyState';
+import SafeImage from '../components/SafeImage';
 
 export default function ServicesPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'All');
-  const [sortBy, setSortBy] = useState('default'); // 'default', 'price-low', 'price-high', 'duration'
+  const [sortBy, setSortBy] = useState('default');
   const [viewingService, setViewingService] = useState(null);
   const [error, setError] = useState(null);
 
@@ -45,18 +41,14 @@ export default function ServicesPage() {
     fetchServices();
   }, []);
 
-  // Compute category counts
-  const categoryCounts = {
-    All: services.length,
-  };
+  const categoryCounts = { All: services.length };
   services.forEach((s) => {
     const cat = s.category || 'General';
     categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
   });
 
-  const categories = ['All', 'Hair Care', 'Skincare', 'Wellness', 'Technical'];
+  const categories = ['All', ...new Set(services.map((s) => s.category || 'General'))];
 
-  // Filter and sort
   const filteredServices = services
     .filter((s) => {
       const matchesCategory = selectedCategory === 'All' || s.category === selectedCategory;
@@ -76,22 +68,21 @@ export default function ServicesPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Page Header */}
       <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-bold uppercase tracking-wider border border-brand-200">
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-bold uppercase tracking-wider border border-brand-200">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Complete Treatment & Service Menu</span>
+          <span>Complete Treatment &amp; Service Menu</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
           Explore Our Studio Services ({services.length})
         </h1>
         <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
-          Choose from bespoke grooming, botanical facial therapies, certified wellness sessions, and technical precision servicing.
+          Choose from bespoke grooming, botanical facial therapies, certified wellness consultations, and precision technical servicing.
         </p>
       </div>
 
-      {/* Search, Filter & Sort Controls */}
+      {/* Search, Filter & Sort Bar */}
       <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          {/* Search Box */}
           <div className="relative w-full md:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -103,15 +94,16 @@ export default function ServicesPage() {
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs p-1"
+                aria-label="Clear search"
               >
                 ✕
               </button>
             )}
           </div>
 
-          {/* Sort By Dropdown */}
           <div className="flex items-center gap-2 w-full md:w-auto justify-end">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Sort by:</span>
             <select
@@ -127,7 +119,6 @@ export default function ServicesPage() {
           </div>
         </div>
 
-        {/* Category Filter Chips with counts */}
         <div className="pt-3 border-t border-slate-100 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           <Filter className="w-4 h-4 text-slate-400 shrink-0 mr-1 hidden sm:block" />
           {categories.map((cat) => {
@@ -157,7 +148,6 @@ export default function ServicesPage() {
         </div>
       </div>
 
-      {/* Grid of Service Cards */}
       {error && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
           {error}
@@ -168,10 +158,10 @@ export default function ServicesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="bg-white rounded-3xl p-5 border border-slate-200 animate-pulse space-y-4">
-              <div className="h-48 bg-slate-200 rounded-2xl"></div>
-              <div className="h-6 bg-slate-200 rounded w-2/3"></div>
-              <div className="h-4 bg-slate-200 rounded w-full"></div>
-              <div className="h-10 bg-slate-200 rounded-xl"></div>
+              <div className="aspect-[16/10] bg-slate-200 rounded-2xl" />
+              <div className="h-6 bg-slate-200 rounded w-2/3" />
+              <div className="h-4 bg-slate-200 rounded w-full" />
+              <div className="h-10 bg-slate-200 rounded-xl" />
             </div>
           ))}
         </div>
@@ -191,15 +181,16 @@ export default function ServicesPage() {
           {filteredServices.map((service) => (
             <div
               key={service.id}
-              className="bg-white rounded-3xl border border-slate-200/90 hover:border-brand-300 shadow-xs hover:shadow-xl hover:shadow-brand-500/10 transition-all duration-300 flex flex-col overflow-hidden group"
+              className="bg-white rounded-3xl border border-slate-200/90 hover:border-brand-300 shadow-xs hover:shadow-xl hover:shadow-brand-500/10 hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden group"
             >
-              {/* Image Container */}
-              <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-                <img
+              <div className="relative aspect-[16/10] w-full bg-slate-100 overflow-hidden">
+                <SafeImage
                   src={service.image_url}
                   alt={service.name}
+                  variant="service"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent pointer-events-none" />
                 <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1 rounded-full text-xs font-black text-slate-900 shadow-xs">
                   ${parseFloat(service.price).toFixed(2)}
                 </div>
@@ -209,7 +200,6 @@ export default function ServicesPage() {
                 </div>
               </div>
 
-              {/* Service Details */}
               <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
@@ -228,6 +218,7 @@ export default function ServicesPage() {
 
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => setViewingService(service)}
                       className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                       title="Quick Details"
@@ -237,7 +228,7 @@ export default function ServicesPage() {
 
                     <Link
                       to={`/book?service_id=${service.id}`}
-                      className="inline-flex items-center gap-1 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xs hover:shadow-md hover:shadow-brand-500/20 transition-all transform hover:-translate-y-0.5"
+                      className="inline-flex items-center gap-1 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xs hover:shadow-md hover:shadow-brand-500/20 transition-all"
                     >
                       <span>Book Now</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -258,13 +249,14 @@ export default function ServicesPage() {
       >
         {viewingService && (
           <div className="space-y-4">
-            <div className="relative h-48 rounded-2xl overflow-hidden">
-              <img
+            <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-slate-100">
+              <SafeImage
                 src={viewingService.image_url}
                 alt={viewingService.name}
+                variant="service"
                 className="w-full h-full object-cover"
               />
-              <div className="absolute top-3 right-3 bg-white/95 px-3 py-1 rounded-full text-xs font-black text-slate-900">
+              <div className="absolute top-3 right-3 bg-white/95 px-3 py-1 rounded-full text-xs font-black text-slate-900 shadow-xs">
                 ${parseFloat(viewingService.price).toFixed(2)}
               </div>
             </div>
@@ -292,6 +284,7 @@ export default function ServicesPage() {
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
               <button
+                type="button"
                 onClick={() => setViewingService(null)}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
               >

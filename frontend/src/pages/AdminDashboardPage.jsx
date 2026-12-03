@@ -1,44 +1,54 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Calendar,
   Clock,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
   PlusCircle,
   Edit2,
   Trash2,
   Users,
   Scissors,
-  TrendingUp,
   RefreshCw,
   Search,
-  Filter,
-  ShieldCheck,
   Check,
   CalendarCheck,
-  UserCheck,
   Download,
-  DollarSign
+  LayoutDashboard,
+  UserCheck,
+  ShieldCheck
 } from 'lucide-react';
 import bookingApi from '../services/api';
 import Modal from '../components/Modal';
-import EmptyState from '../components/EmptyState';
+import SafeImage from '../components/SafeImage';
 
 export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState('bookings'); // 'bookings', 'services', 'providers', 'availability'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') || 'overview';
+  const [activeTab, setActiveTab] = useState(initialTab);
+
   const [stats, setStats] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
 
-  // Bookings state
   const [bookings, setBookings] = useState([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [bookingFilterStatus, setBookingFilterStatus] = useState('all');
   const [bookingSearch, setBookingSearch] = useState('');
 
-  // Services state
+  const [customers, setCustomers] = useState([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
+
+  const [admins, setAdmins] = useState([]);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminForm, setAdminForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+  });
+  const [adminFormError, setAdminFormError] = useState('');
+
   const [services, setServices] = useState([]);
-  const [loadingServices, setLoadingServices] = useState(false);
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [editingService, setEditingService] = useState(null);
   const [serviceForm, setServiceForm] = useState({
@@ -51,9 +61,7 @@ export default function AdminDashboardPage() {
     is_active: true,
   });
 
-  // Providers state
   const [providers, setProviders] = useState([]);
-  const [loadingProviders, setLoadingProviders] = useState(false);
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState(null);
   const [providerForm, setProviderForm] = useState({
@@ -66,80 +74,98 @@ export default function AdminDashboardPage() {
     is_active: true,
   });
 
-  // Provider Availability state
   const [selectedProviderForAvail, setSelectedProviderForAvail] = useState(null);
   const [providerSchedules, setProviderSchedules] = useState([]);
   const [loadingAvail, setLoadingAvail] = useState(false);
   const [savingAvail, setSavingAvail] = useState(false);
 
-  // Notification Banner
   const [bannerMessage, setBannerMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // 1. Fetch Stats
-  const fetchStats = async () => {
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam && ['overview', 'bookings', 'customers', 'services', 'providers', 'availability'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  const handleSelectTab = (tab) => {
+    setActiveTab(tab);
+    setSearchParams({ tab });
+  };
+
+  const fetchStats = useCallback(async () => {
     try {
       setLoadingStats(true);
-      const res = await bookingApi.getDashboardStats();
+      const res = await bookingApi.getAdminDashboard();
       if (res.success) {
         setStats(res.data);
       }
     } catch (err) {
-      console.error('Failed to load dashboard stats:', err);
+      setErrorMessage(err.message || 'Failed to load dashboard statistics.');
     } finally {
       setLoadingStats(false);
     }
-  };
+  }, []);
 
-  // 2. Fetch Bookings
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     try {
       setLoadingBookings(true);
-      const res = await bookingApi.getBookings({ limit: 100 });
+      const res = await bookingApi.getAdminAppointments({ limit: 150 });
       if (res.success) {
         setBookings(res.data);
       }
     } catch (err) {
-      console.error('Failed to load bookings:', err);
+      setErrorMessage(err.message || 'Failed to load appointments.');
     } finally {
       setLoadingBookings(false);
     }
-  };
+  }, []);
 
-  // 3. Fetch Services
-  const fetchServices = async () => {
+  const fetchCustomers = useCallback(async () => {
     try {
-      setLoadingServices(true);
-      const res = await bookingApi.getServices(false); // all including inactive
+      setLoadingCustomers(true);
+      const [custRes, admRes] = await Promise.all([
+        bookingApi.getAdminCustomers(),
+        bookingApi.getAdminUsers(),
+      ]);
+      if (custRes.success) {
+        setCustomers(custRes.data);
+      }
+      if (admRes.success) {
+        setAdmins(admRes.data);
+      }
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to load registered users.');
+    } finally {
+      setLoadingCustomers(false);
+    }
+  }, []);
+
+  const fetchServices = useCallback(async () => {
+    try {
+      const res = await bookingApi.getAdminServices();
       if (res.success) {
         setServices(res.data);
       }
     } catch (err) {
-      console.error('Failed to load services:', err);
-    } finally {
-      setLoadingServices(false);
+      setErrorMessage(err.message || 'Failed to load services.');
     }
-  };
+  }, []);
 
-  // 4. Fetch Providers
-  const fetchProviders = async () => {
+  const fetchProviders = useCallback(async () => {
     try {
-      setLoadingProviders(true);
-      const res = await bookingApi.getProviders(false);
+      const res = await bookingApi.getAdminProviders();
       if (res.success) {
         setProviders(res.data);
-        if (!selectedProviderForAvail && res.data.length > 0) {
-          setSelectedProviderForAvail(res.data[0]);
-        }
+        setSelectedProviderForAvail((prev) => prev || res.data[0] || null);
       }
     } catch (err) {
-      console.error('Failed to load providers:', err);
-    } finally {
-      setLoadingProviders(false);
+      setErrorMessage(err.message || 'Failed to load providers.');
     }
-  };
+  }, []);
 
-  // 5. Fetch Provider Availability
-  const fetchAvailability = async (providerId) => {
+  const fetchAvailability = useCallback(async (providerId) => {
     if (!providerId) return;
     try {
       setLoadingAvail(true);
@@ -171,26 +197,26 @@ export default function AdminDashboardPage() {
         setProviderSchedules(fullSchedule);
       }
     } catch (err) {
-      console.error('Failed to load availability:', err);
+      setErrorMessage(err.message || 'Failed to load availability.');
     } finally {
       setLoadingAvail(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchStats();
     fetchBookings();
+    fetchCustomers();
     fetchServices();
     fetchProviders();
-  }, []);
+  }, [fetchStats, fetchBookings, fetchCustomers, fetchServices, fetchProviders]);
 
   useEffect(() => {
     if (selectedProviderForAvail) {
       fetchAvailability(selectedProviderForAvail.id);
     }
-  }, [selectedProviderForAvail]);
+  }, [selectedProviderForAvail, fetchAvailability]);
 
-  // Export Bookings to CSV
   const handleExportCSV = () => {
     if (bookings.length === 0) return;
     const headers = [
@@ -232,9 +258,7 @@ export default function AdminDashboardPage() {
     document.body.removeChild(link);
   };
 
-  // ------------------------------------------
-  // SERVICE CRUD HANDLERS
-  // ------------------------------------------
+  // Service CRUD
   const handleOpenAddService = () => {
     setEditingService(null);
     setServiceForm({
@@ -266,6 +290,7 @@ export default function AdminDashboardPage() {
   const handleSaveService = async (e) => {
     e.preventDefault();
     try {
+      setErrorMessage('');
       if (editingService) {
         await bookingApi.updateService(editingService.id, serviceForm);
         setBannerMessage(`Service "${serviceForm.name}" updated successfully.`);
@@ -277,25 +302,24 @@ export default function AdminDashboardPage() {
       await fetchServices();
       await fetchStats();
     } catch (err) {
-      alert(`Service error: ${err.message}`);
+      setErrorMessage(`Service error: ${err.message}`);
     }
   };
 
   const handleDeleteService = async (id, name) => {
     if (!window.confirm(`Are you sure you want to delete or deactivate service "${name}"?`)) return;
     try {
+      setErrorMessage('');
       const res = await bookingApi.deleteService(id);
       setBannerMessage(res.message || `Service "${name}" removed.`);
       await fetchServices();
       await fetchStats();
     } catch (err) {
-      alert(`Error deleting service: ${err.message}`);
+      setErrorMessage(`Error deleting service: ${err.message}`);
     }
   };
 
-  // ------------------------------------------
-  // PROVIDER CRUD HANDLERS
-  // ------------------------------------------
+  // Provider CRUD
   const handleOpenAddProvider = () => {
     setEditingProvider(null);
     setProviderForm({
@@ -327,6 +351,7 @@ export default function AdminDashboardPage() {
   const handleSaveProvider = async (e) => {
     e.preventDefault();
     try {
+      setErrorMessage('');
       if (editingProvider) {
         await bookingApi.updateProvider(editingProvider.id, providerForm);
         setBannerMessage(`Specialist "${providerForm.name}" updated successfully.`);
@@ -338,25 +363,67 @@ export default function AdminDashboardPage() {
       await fetchProviders();
       await fetchStats();
     } catch (err) {
-      alert(`Provider error: ${err.message}`);
+      setErrorMessage(`Provider error: ${err.message}`);
     }
   };
 
   const handleDeleteProvider = async (id, name) => {
     if (!window.confirm(`Are you sure you want to delete or deactivate specialist "${name}"?`)) return;
     try {
+      setErrorMessage('');
       const res = await bookingApi.deleteProvider(id);
       setBannerMessage(res.message || `Provider "${name}" removed.`);
       await fetchProviders();
       await fetchStats();
     } catch (err) {
-      alert(`Error deleting provider: ${err.message}`);
+      setErrorMessage(`Error deleting provider: ${err.message}`);
     }
   };
 
-  // ------------------------------------------
-  // AVAILABILITY SCHEDULE HANDLERS
-  // ------------------------------------------
+  const handleOpenAddAdmin = () => {
+    setAdminFormError('');
+    setAdminForm({
+      name: '',
+      email: '',
+      phone: '',
+      password: '',
+      confirmPassword: '',
+    });
+    setAdminModalOpen(true);
+  };
+
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+    setAdminFormError('');
+
+    if (!adminForm.name.trim() || adminForm.name.trim().length < 2) {
+      setAdminFormError('Admin name must be at least 2 characters.');
+      return;
+    }
+    if (!adminForm.password || adminForm.password.length < 6) {
+      setAdminFormError('Password must be at least 6 characters long.');
+      return;
+    }
+    if (adminForm.password !== adminForm.confirmPassword) {
+      setAdminFormError('Passwords do not match.');
+      return;
+    }
+
+    try {
+      await bookingApi.createAdminUser({
+        name: adminForm.name.trim(),
+        email: adminForm.email.trim(),
+        phone: adminForm.phone.trim(),
+        password: adminForm.password,
+      });
+      setBannerMessage(`New administrator "${adminForm.email.trim()}" created successfully.`);
+      setAdminModalOpen(false);
+      await fetchCustomers();
+    } catch (err) {
+      setAdminFormError(err.message || 'Failed to create administrator account.');
+    }
+  };
+
   const handleScheduleChange = (index, field, value) => {
     setProviderSchedules((prev) => {
       const copy = [...prev];
@@ -369,6 +436,7 @@ export default function AdminDashboardPage() {
     if (!selectedProviderForAvail) return;
     try {
       setSavingAvail(true);
+      setErrorMessage('');
       const formatted = providerSchedules.map((s) => ({
         day_of_week: s.day_of_week,
         start_time: s.start_time.length === 5 ? `${s.start_time}:00` : s.start_time,
@@ -378,7 +446,7 @@ export default function AdminDashboardPage() {
       await bookingApi.updateProviderAvailability(selectedProviderForAvail.id, formatted);
       setBannerMessage(`Weekly availability for ${selectedProviderForAvail.name} saved successfully.`);
     } catch (err) {
-      alert(`Error saving availability: ${err.message}`);
+      setErrorMessage(`Error saving availability: ${err.message}`);
     } finally {
       setSavingAvail(false);
     }
@@ -386,23 +454,23 @@ export default function AdminDashboardPage() {
 
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
     try {
-      await bookingApi.updateBookingStatus(bookingId, newStatus);
-      setBannerMessage(`Booking #${bookingId} status updated to "${newStatus}".`);
+      setErrorMessage('');
+      if (newStatus === 'cancelled') {
+        await bookingApi.cancelAdminAppointment(bookingId, 'Cancelled by administrator');
+      } else {
+        await bookingApi.updateAdminAppointmentStatus(bookingId, newStatus);
+      }
+      setBannerMessage(`Appointment #${bookingId} status updated to "${newStatus}".`);
       await fetchBookings();
       await fetchStats();
+      await fetchCustomers();
     } catch (err) {
-      alert(`Error updating booking status: ${err.message}`);
+      setErrorMessage(`Error updating appointment status: ${err.message}`);
     }
   };
 
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  // Total fictional revenue calculation
-  const totalRevenue = bookings
-    .filter((b) => b.status === 'confirmed' || b.status === 'completed')
-    .reduce((sum, b) => sum + parseFloat(b.service_price || 0), 0);
-
-  // Filtered Bookings
   const filteredBookings = bookings.filter((b) => {
     if (bookingFilterStatus !== 'all' && b.status !== bookingFilterStatus) return false;
     if (bookingSearch.trim()) {
@@ -418,45 +486,62 @@ export default function AdminDashboardPage() {
     return true;
   });
 
+  const filteredCustomers = customers.filter((c) => {
+    if (!customerSearch.trim()) return true;
+    const q = customerSearch.toLowerCase();
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q) ||
+      (c.phone && c.phone.toLowerCase().includes(q))
+    );
+  });
+
+  const totalBk = stats?.total_bookings || 0;
+  const confirmedPct = totalBk ? Math.round(((stats?.confirmed_bookings || 0) / totalBk) * 100) : 0;
+  const completedPct = totalBk ? Math.round(((stats?.completed_bookings || 0) / totalBk) * 100) : 0;
+  const cancelledPct = totalBk ? Math.round(((stats?.cancelled_bookings || 0) / totalBk) * 100) : 0;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-800">
+            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-900 text-white">
               Admin Console
             </span>
             <span className="text-xs text-emerald-600 font-bold flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Live PostgreSQL Database
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Role Verified: ADMIN
             </span>
           </div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-1">
-            Studio Operations Management
+            Studio Operations Dashboard
           </h1>
           <p className="text-slate-500 text-sm mt-0.5">
-            Monitor real-time reservations, configure treatments, and manage specialist working hours.
+            Monitor appointments, registered customers, service catalog, providers, and availability schedules.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
+            type="button"
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 transition-colors shadow-2xs"
-            title="Export all bookings to CSV"
           >
             <Download className="w-3.5 h-3.5 text-slate-600" />
             <span>Export CSV</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               fetchStats();
               fetchBookings();
+              fetchCustomers();
               fetchServices();
               fetchProviders();
-              setBannerMessage('Dashboard refreshed.');
+              setBannerMessage('Admin dashboard refreshed.');
             }}
             className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-xs transition-colors"
           >
@@ -466,11 +551,12 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Banner */}
+      {/* Banners */}
       {bannerMessage && (
         <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-sm flex items-center justify-between animate-fade-in shadow-xs">
           <span className="font-semibold">{bannerMessage}</span>
           <button
+            type="button"
             onClick={() => setBannerMessage('')}
             className="text-xs font-bold uppercase text-indigo-700 hover:text-indigo-900"
           >
@@ -479,27 +565,37 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* KPI Stats Grid */}
+      {errorMessage && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between animate-fade-in shadow-xs">
+          <span className="font-semibold">{errorMessage}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMessage('')}
+            className="text-xs font-bold uppercase text-rose-700 hover:text-rose-900"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* KPI Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {/* Total Bookings */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Bookings</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Appointments</span>
           <div className="text-2xl sm:text-3xl font-black text-slate-900">
             {loadingStats ? '...' : stats?.total_bookings || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">All recorded</span>
+          <span className="text-[11px] text-slate-500 block">Total recorded</span>
         </div>
 
-        {/* Confirmed Bookings */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Confirmed Slots</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Confirmed</span>
           <div className="text-2xl sm:text-3xl font-black text-emerald-600">
             {loadingStats ? '...' : stats?.confirmed_bookings || 0}
           </div>
-          <span className="text-[11px] text-emerald-700 font-semibold block">Active in DB</span>
+          <span className="text-[11px] text-emerald-700 font-semibold block">Active slots</span>
         </div>
 
-        {/* Cancelled Bookings */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cancelled</span>
           <div className="text-2xl sm:text-3xl font-black text-slate-500">
@@ -508,16 +604,22 @@ export default function AdminDashboardPage() {
           <span className="text-[11px] text-slate-400 block">Released slots</span>
         </div>
 
-        {/* Active Services */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Treatments</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Customers</span>
+          <div className="text-2xl sm:text-3xl font-black text-brand-700">
+            {loadingStats ? '...' : stats?.total_customers ?? customers.length}
+          </div>
+          <span className="text-[11px] text-brand-600 font-semibold block">Registered accounts</span>
+        </div>
+
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Services</span>
           <div className="text-2xl sm:text-3xl font-black text-indigo-600">
             {loadingStats ? '...' : stats?.available_services || 0}
           </div>
-          <span className="text-[11px] text-slate-500 block">Catalog items</span>
+          <span className="text-[11px] text-slate-500 block">Active offerings</span>
         </div>
 
-        {/* Upcoming */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Upcoming</span>
           <div className="text-2xl sm:text-3xl font-black text-amber-600">
@@ -525,80 +627,154 @@ export default function AdminDashboardPage() {
           </div>
           <span className="text-[11px] text-amber-700 font-semibold block">Scheduled next</span>
         </div>
-
-        {/* Revenue */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-1 col-span-2 sm:col-span-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Value</span>
-          <div className="text-2xl sm:text-3xl font-black text-brand-700">
-            ${totalRevenue.toFixed(0)}
-          </div>
-          <span className="text-[11px] text-brand-600 font-semibold block">Fictional booking value</span>
-        </div>
       </div>
 
-      {/* Main Tabs Navigation */}
+      {/* Admin Sub-Navigation Tabs */}
       <div className="border-b border-slate-200 flex items-center gap-6 text-sm font-semibold overflow-x-auto scrollbar-none">
-        <button
-          onClick={() => setActiveTab('bookings')}
-          className={`pb-3 border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
-            activeTab === 'bookings'
-              ? 'border-brand-600 text-brand-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <CalendarCheck className="w-4 h-4" />
-          <span>All Bookings ({bookings.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('services')}
-          className={`pb-3 border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
-            activeTab === 'services'
-              ? 'border-brand-600 text-brand-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Scissors className="w-4 h-4" />
-          <span>Manage Treatments ({services.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('providers')}
-          className={`pb-3 border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
-            activeTab === 'providers'
-              ? 'border-brand-600 text-brand-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Manage Specialists ({providers.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('availability')}
-          className={`pb-3 border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
-            activeTab === 'availability'
-              ? 'border-brand-600 text-brand-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Clock className="w-4 h-4" />
-          <span>Practitioner Working Hours</span>
-        </button>
+        {[
+          { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+          { id: 'bookings', label: `Appointments (${bookings.length})`, icon: CalendarCheck },
+          { id: 'customers', label: `Customers (${customers.length})`, icon: UserCheck },
+          { id: 'services', label: `Services (${services.length})`, icon: Scissors },
+          { id: 'providers', label: `Providers (${providers.length})`, icon: Users },
+          { id: 'availability', label: 'Availability', icon: Clock },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleSelectTab(tab.id)}
+              className={`pb-3 border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+                active
+                  ? 'border-brand-600 text-brand-600 font-bold'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* ============================================================== */}
-      {/* TAB 1: ALL BOOKINGS TABLE */}
-      {/* ============================================================== */}
+      {/* TAB 0: DASHBOARD OVERVIEW */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in">
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Booking Status Overview</h2>
+              <p className="text-xs text-slate-500">Distribution across {totalBk} total appointments</p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-emerald-700">Confirmed ({stats?.confirmed_bookings || 0})</span>
+                  <span className="text-slate-700">{confirmedPct}%</span>
+                </div>
+                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${confirmedPct}%` }} />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-blue-700">Completed ({stats?.completed_bookings || 0})</span>
+                  <span className="text-slate-700">{completedPct}%</span>
+                </div>
+                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-blue-500 rounded-full" style={{ width: `${completedPct}%` }} />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-600">Cancelled ({stats?.cancelled_bookings || 0})</span>
+                  <span className="text-slate-700">{cancelledPct}%</span>
+                </div>
+                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-slate-400 rounded-full" style={{ width: `${cancelledPct}%` }} />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectTab('bookings')}
+                className="text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 px-3.5 py-2 rounded-xl"
+              >
+                Manage All Appointments →
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('customers')}
+                className="text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl"
+              >
+                View Customers →
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Next Upcoming Appointments</h2>
+                <p className="text-xs text-slate-500">Confirmed reservations ordered chronologically</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('bookings')}
+                className="text-xs font-bold text-brand-600 hover:text-brand-700"
+              >
+                View All →
+              </button>
+            </div>
+
+            {!stats?.recent_upcoming || stats.recent_upcoming.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl">
+                No upcoming confirmed appointments scheduled.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {stats.recent_upcoming.map((b) => (
+                  <div key={b.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-brand-700">{b.booking_reference}</span>
+                        <span className="font-bold text-slate-900 text-sm">{b.customer_name}</span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {b.service_name} with <strong className="text-slate-700">{b.provider_name}</strong>
+                      </p>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <span className="text-xs font-bold text-slate-900 block">
+                        {b.appointment_date?.substring(0, 10)}
+                      </span>
+                      <span className="text-xs font-semibold text-brand-600">
+                        {b.formatted_start_time} – {b.formatted_end_time}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1: APPOINTMENTS */}
       {activeTab === 'bookings' && (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-4 p-5 sm:p-6 animate-fade-in">
-          {/* Controls Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search reference, client, treatment, specialist..."
+                placeholder="Search reference, client, service, specialist..."
                 value={bookingSearch}
                 onChange={(e) => setBookingSearch(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
@@ -609,6 +785,7 @@ export default function AdminDashboardPage() {
               {['all', 'confirmed', 'completed', 'cancelled'].map((st) => (
                 <button
                   key={st}
+                  type="button"
                   onClick={() => setBookingFilterStatus(st)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap transition-colors ${
                     bookingFilterStatus === st
@@ -622,7 +799,6 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-[11px] font-black text-slate-500 uppercase tracking-wider border-y border-slate-100">
@@ -631,22 +807,22 @@ export default function AdminDashboardPage() {
                   <th className="px-4 py-3">Client</th>
                   <th className="px-4 py-3">Service</th>
                   <th className="px-4 py-3">Practitioner</th>
-                  <th className="px-4 py-3">Date & Time</th>
+                  <th className="px-4 py-3">Date &amp; Time</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Update Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loadingBookings ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                      Loading bookings...
+                      Loading appointments...
                     </td>
                   </tr>
                 ) : filteredBookings.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                      No bookings matching your criteria.
+                      No appointments matching your criteria.
                     </td>
                   </tr>
                 ) : (
@@ -661,7 +837,9 @@ export default function AdminDashboardPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="font-semibold text-slate-900 text-xs">{b.service_name}</div>
-                        <div className="text-[11px] text-slate-400">{b.service_duration}m • ${parseFloat(b.service_price).toFixed(2)}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {b.service_duration}m • ${parseFloat(b.service_price).toFixed(2)}
+                        </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="text-slate-900 font-semibold text-xs">{b.provider_name}</div>
@@ -689,12 +867,14 @@ export default function AdminDashboardPage() {
                         {b.status === 'confirmed' && (
                           <div className="flex items-center justify-end gap-1.5">
                             <button
+                              type="button"
                               onClick={() => handleUpdateBookingStatus(b.id, 'completed')}
                               className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-bold"
                             >
                               Complete
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleUpdateBookingStatus(b.id, 'cancelled')}
                               className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold"
                             >
@@ -712,14 +892,138 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ============================================================== */}
-      {/* TAB 2: SERVICES MANAGEMENT */}
-      {/* ============================================================== */}
+      {/* TAB 2: REGISTERED CUSTOMERS & ADMINS */}
+      {activeTab === 'customers' && (
+        <div className="space-y-6 animate-fade-in">
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-4 p-5 sm:p-6">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                  Registered Customers ({customers.length})
+                </h2>
+                <p className="text-xs text-slate-500">All customer accounts stored in PostgreSQL users table</p>
+              </div>
+
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search customer name, email, phone..."
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-hidden"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-600">
+                <thead className="bg-slate-50 text-[11px] font-black text-slate-500 uppercase tracking-wider border-y border-slate-100">
+                  <tr>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">Bookings</th>
+                    <th className="px-4 py-3">Confirmed</th>
+                    <th className="px-4 py-3">Completed</th>
+                    <th className="px-4 py-3">Joined</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {loadingCustomers ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                        Loading registered customers...
+                      </td>
+                    </tr>
+                  ) : filteredCustomers.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                        No registered customers found.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredCustomers.map((c) => (
+                      <tr key={c.user_id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center border border-brand-200">
+                              {c.name?.charAt(0)?.toUpperCase() || 'C'}
+                            </div>
+                            <div>
+                              <div className="font-bold text-slate-900 text-xs">{c.name}</div>
+                              <span className="text-[10px] font-bold uppercase text-emerald-700">{c.role}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs font-medium text-slate-700 whitespace-nowrap">{c.email}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{c.phone || '—'}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900 text-xs">{c.total_bookings}</td>
+                        <td className="px-4 py-3 font-bold text-emerald-600 text-xs">{c.confirmed_bookings}</td>
+                        <td className="px-4 py-3 font-bold text-blue-600 text-xs">{c.completed_bookings}</td>
+                        <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
+                          {new Date(c.created_at).toLocaleDateString()}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Protected Admin Account Creation Section */}
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                  <span>Administrator Accounts ({admins.length})</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Only authenticated administrators can create additional admin accounts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenAddAdmin}
+                className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-colors self-start sm:self-auto"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Create Admin Account</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {admins.map((adm) => (
+                <div
+                  key={adm.user_id}
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5 text-indigo-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 text-xs truncate">{adm.name}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{adm.email}</div>
+                    <span className="inline-block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded bg-slate-900 text-white">
+                      {adm.role}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SERVICES */}
       {activeTab === 'services' && (
         <div className="space-y-6 animate-fade-in">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">Services Catalog ({services.length})</h2>
             <button
+              type="button"
               onClick={handleOpenAddService}
               className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-colors"
             >
@@ -728,7 +1032,7 @@ export default function AdminDashboardPage() {
             </button>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-[11px] font-black text-slate-500 uppercase tracking-wider border-b border-slate-100">
                 <tr>
@@ -744,17 +1048,27 @@ export default function AdminDashboardPage() {
                 {services.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="px-6 py-4">
-                      <div className="font-bold text-slate-900">{s.name}</div>
-                      <div className="text-xs text-slate-500 line-clamp-1">{s.description}</div>
+                      <div className="flex items-center gap-3">
+                        <SafeImage
+                          src={s.image_url}
+                          alt={s.name}
+                          variant="service"
+                          className="w-12 h-10 rounded-lg object-cover shrink-0 border border-slate-200"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900">{s.name}</div>
+                          <div className="text-xs text-slate-500 line-clamp-1 max-w-xs">{s.description}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-xs px-2.5 py-1 rounded-md bg-slate-100 font-semibold text-slate-700">
                         {s.category || 'General'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-semibold text-slate-900">{s.duration} mins</td>
-                    <td className="px-6 py-4 font-bold text-slate-900">${parseFloat(s.price).toFixed(2)}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 font-semibold text-slate-900 whitespace-nowrap">{s.duration} mins</td>
+                    <td className="px-6 py-4 font-bold text-slate-900 whitespace-nowrap">${parseFloat(s.price).toFixed(2)}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                           s.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
@@ -763,8 +1077,9 @@ export default function AdminDashboardPage() {
                         {s.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right space-x-2">
+                    <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
                       <button
+                        type="button"
                         onClick={() => handleOpenEditService(s)}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-slate-100 transition-colors"
                         title="Edit Service"
@@ -772,6 +1087,7 @@ export default function AdminDashboardPage() {
                         <Edit2 className="w-4 h-4" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDeleteService(s.id, s.name)}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100 transition-colors"
                         title="Delete or Deactivate Service"
@@ -787,14 +1103,13 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ============================================================== */}
-      {/* TAB 3: PROVIDERS MANAGEMENT */}
-      {/* ============================================================== */}
+      {/* TAB 4: PROVIDERS */}
       {activeTab === 'providers' && (
         <div className="space-y-6 animate-fade-in">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">Specialist Practitioners ({providers.length})</h2>
             <button
+              type="button"
               onClick={handleOpenAddProvider}
               className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition-colors"
             >
@@ -810,9 +1125,11 @@ export default function AdminDashboardPage() {
                 className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <img
+                  <SafeImage
                     src={p.avatar_url}
                     alt={p.name}
+                    variant="avatar"
+                    fallbackName={p.name}
                     className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200"
                   />
                   <div className="min-w-0">
@@ -824,12 +1141,14 @@ export default function AdminDashboardPage() {
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
+                    type="button"
                     onClick={() => handleOpenEditProvider(p)}
                     className="p-2 rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-100 transition-colors"
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDeleteProvider(p.id, p.name)}
                     className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-slate-100 transition-colors"
                   >
@@ -842,9 +1161,7 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ============================================================== */}
-      {/* TAB 4: PROVIDER AVAILABILITY */}
-      {/* ============================================================== */}
+      {/* TAB 5: AVAILABILITY */}
       {activeTab === 'availability' && (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6 animate-fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
@@ -855,7 +1172,6 @@ export default function AdminDashboardPage() {
               </p>
             </div>
 
-            {/* Provider Selector */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase text-slate-400">Practitioner:</span>
               <select
@@ -888,7 +1204,6 @@ export default function AdminDashboardPage() {
                       daySchedule.is_available ? 'bg-slate-50/70 border-slate-200' : 'bg-slate-100/50 border-slate-200 opacity-60'
                     }`}
                   >
-                    {/* Toggle and Day Name */}
                     <div className="flex items-center gap-3 w-40">
                       <input
                         type="checkbox"
@@ -899,7 +1214,6 @@ export default function AdminDashboardPage() {
                       <span className="font-bold text-sm text-slate-800">{dayName}</span>
                     </div>
 
-                    {/* Hours */}
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs text-slate-400">Start:</span>
@@ -926,7 +1240,6 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    {/* Status Pill */}
                     <div className="w-24 text-right">
                       <span
                         className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
@@ -944,6 +1257,7 @@ export default function AdminDashboardPage() {
 
               <div className="pt-4 flex justify-end">
                 <button
+                  type="button"
                   disabled={savingAvail}
                   onClick={handleSaveSchedules}
                   className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs transition-colors text-xs"
@@ -961,11 +1275,11 @@ export default function AdminDashboardPage() {
       <Modal
         isOpen={serviceModalOpen}
         onClose={() => setServiceModalOpen(false)}
-        title={editingService ? 'Edit Treatment' : 'Add New Treatment'}
+        title={editingService ? 'Edit Service' : 'Add New Service'}
       >
         <form onSubmit={handleSaveService} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Treatment Name *</label>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Service Name *</label>
             <input
               type="text"
               required
@@ -983,7 +1297,7 @@ export default function AdminDashboardPage() {
               value={serviceForm.description}
               onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
-              placeholder="Full description of what this treatment includes..."
+              placeholder="Full description of what this service includes..."
             />
           </div>
 
@@ -992,8 +1306,8 @@ export default function AdminDashboardPage() {
               <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Duration (minutes) *</label>
               <input
                 type="number"
-                min={10}
-                max={360}
+                min={5}
+                max={480}
                 required
                 value={serviceForm.duration}
                 onChange={(e) => setServiceForm({ ...serviceForm, duration: parseInt(e.target.value, 10) })}
@@ -1066,7 +1380,7 @@ export default function AdminDashboardPage() {
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs"
             >
-              {editingService ? 'Update Treatment' : 'Save Treatment'}
+              {editingService ? 'Update Service' : 'Save Service'}
             </button>
           </div>
         </form>
@@ -1165,6 +1479,99 @@ export default function AdminDashboardPage() {
               className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs"
             >
               {editingProvider ? 'Update Specialist' : 'Save Specialist'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+      {/* CREATE ADMIN MODAL */}
+      <Modal
+        isOpen={adminModalOpen}
+        onClose={() => setAdminModalOpen(false)}
+        title="Create Additional Admin Account"
+      >
+        <form onSubmit={handleCreateAdmin} className="space-y-4">
+          {adminFormError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+              {adminFormError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Full Name *</label>
+            <input
+              type="text"
+              required
+              value={adminForm.name}
+              onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+              placeholder="e.g. Operations Manager"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Admin Email *</label>
+            <input
+              type="email"
+              required
+              value={adminForm.email}
+              onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+              placeholder="manager@appointment.com"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Phone (Optional)</label>
+            <input
+              type="tel"
+              value={adminForm.phone}
+              onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+              placeholder="+1 555-234-5678"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Password *</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={adminForm.password}
+                onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+                placeholder="Min 6 characters"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Confirm Password *</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={adminForm.confirmPassword}
+                onChange={(e) => setAdminForm({ ...adminForm, confirmPassword: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500/20 outline-hidden"
+                placeholder="Repeat password"
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setAdminModalOpen(false)}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
+            >
+              Create Admin Account
             </button>
           </div>
         </form>

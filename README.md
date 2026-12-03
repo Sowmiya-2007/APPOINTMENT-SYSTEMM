@@ -9,7 +9,11 @@ The application provides an end-to-end appointment scheduling workflow for profe
 ## 1. Key Features
 
 ### Client Portal
-- **Interactive Home Page**: Hero showcase, value propositions, "How It Works" workflow guide, customer reviews, and featured treatments.
+- **Separate Admin & Customer Portals (RBAC)**:
+  - **Admin Login Portal** (`/admin/login`) & **Admin Dashboard** (`/admin/dashboard`): Dedicated administrator login (`POST /api/auth/admin/login`) that blocks `CUSTOMER` accounts (`403`). Provides overview KPIs, all appointments management, registered customers directory, services CRUD, providers management, and weekly availability schedules.
+  - **Customer Login Portal** (`/customer/login`, `/register`, `/forgot-password`) & **Customer Dashboard** (`/customer/dashboard`, `/customer/profile`): Dedicated customer login (`POST /api/auth/customer/login`) that blocks `ADMIN` accounts (`403`). Customers can browse services, book appointments, view strictly their own booking history, cancel eligible appointments, and update their profile.
+  - **Server-Side Security**: Bcrypt password hashing, JWT `jti` token revocation on logout (`revoked_tokens` table), and strict `authenticateUser`, `authorizeAdmin`, and `authorizeCustomer` middleware.
+- **Interactive Home Page**: Hero showcase, dynamic service highlights, "How It Works" workflow guide, and FAQ accordion.
 - **Service Catalog**: Dynamic listing loaded from PostgreSQL with search, category filtering, session duration badges, and transparent pricing.
 - **Guided Booking Wizard**:
   - **Step 1 – Service Selection**: Select from available treatments with live duration & price summary.
@@ -43,7 +47,7 @@ The application provides an end-to-end appointment scheduling workflow for profe
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend** | React 18, Vite 6, JavaScript (ES6+), React Router DOM v6, Axios, Lucide React, Tailwind CSS |
-| **Backend** | Node.js (v24), Express.js v4, RESTful APIs, Morgan, Helmet, CORS, Express-Validator |
+| **Backend** | Node.js (v24), Express.js v4, RESTful APIs, `bcryptjs`, `jsonwebtoken`, Helmet, CORS, Express-Validator |
 | **Database** | PostgreSQL 14 / 18, `pg` (node-postgres connection pool with ACID transactions) |
 | **Testing** | Jest, Supertest (8 automated business-rule tests) |
 | **API Testing** | Postman Collection JSON (`postman/Appointment_Booking_System.postman_collection.json`) |
@@ -226,8 +230,30 @@ DB_USER=postgres
 DB_PASSWORD=
 DB_NAME=appointment_booking_db
 CORS_ORIGIN=http://localhost:5173
-ADMIN_API_KEY=admin_secret_key_2026
+JWT_SECRET=replace_with_a_strong_random_jwt_secret_key
+JWT_EXPIRES_IN=7d
+ADMIN_API_KEY=replace_with_admin_api_key
+SEED_ADMIN_EMAIL=admin@auracare.demo
+SEED_ADMIN_PASSWORD=replace_with_admin_password
+SEED_CUSTOMER_EMAIL=alex.morgan@example.com
+SEED_CUSTOMER_PASSWORD=replace_with_customer_password
 ```
+
+> **Development-Only Demo Credentials** *(Do not use in production)*:
+> Running `npm run db:init` creates the following bcrypt-hashed accounts in PostgreSQL if they do not already exist (configured via `backend/.env`):
+> - **Admin Account**: `admin@appointment.com` / `Admin@123` (Login at [http://localhost:5173/admin/login](http://localhost:5173/admin/login))
+> - **Customer Account**: `customer@appointment.com` / `Customer@123` (Login at [http://localhost:5173/customer/login](http://localhost:5173/customer/login))
+>
+> **Creating Your Own Customer Account**:
+> Open `http://localhost:5173/register` (or click **Customer Login** -> **Create Account**) and submit Name, Email, Password, and Confirm Password. New sign-ups are automatically assigned the `CUSTOMER` role.
+>
+> **Creating an Additional Admin Account Securely**:
+> Public registration cannot assign `ADMIN` role. Create additional admins using either:
+> 1. **Admin Dashboard UI**: Log in as an Admin -> open **Customers** tab -> click **Create Admin Account** (`POST /api/admin/admins`).
+> 2. **CLI Script**:
+>    ```bash
+>    npm run admin:create -- "Admin Name" "newadmin@appointment.com" "StrongPass@123"
+>    ```
 
 ### Step 5: Start Backend and Frontend
 
@@ -251,6 +277,37 @@ Now open **`http://localhost:5173`** in your browser.
 ---
 
 ## 7. REST API Documentation
+
+### Authentication
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Register a new `CUSTOMER` account (returns JWT) |
+| `POST` | `/api/auth/customer/login` | Customer-only login (`403` if `ADMIN`) |
+| `POST` | `/api/auth/admin/login` | Admin-only login (`403` if `CUSTOMER`) |
+| `POST` | `/api/auth/logout` | Invalidate current JWT (`jti` stored in `revoked_tokens`) |
+| `GET` | `/api/auth/me` | Get authenticated user profile (Bearer token required) |
+| `POST` | `/api/auth/forgot-password` | Request password reset token |
+| `POST` | `/api/auth/reset-password` | Reset password using valid reset token |
+
+### Admin Portal (`/api/admin/*` — `ADMIN` Role Required)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/admin/dashboard` | KPI stats including `total_customers` & upcoming bookings |
+| `GET` | `/api/admin/customers` | List all registered customers with booking counts |
+| `GET` | `/api/admin/appointments` | List all appointments across all customers |
+| `PATCH` | `/api/admin/appointments/:id/status` | Update appointment status |
+| `PATCH` | `/api/admin/appointments/:id/cancel` | Cancel any appointment |
+| `POST/PUT/DELETE` | `/api/admin/services` | Manage services catalog |
+| `GET/POST/PUT/DELETE` | `/api/admin/providers` | Manage providers and weekly availability |
+
+### Customer Portal (`/api/customer/*` — `CUSTOMER` Role Required)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/customer/profile` | View authenticated customer profile |
+| `PUT` | `/api/customer/profile` | Update customer name & phone (role immutable) |
+| `GET` | `/api/customer/appointments` | List strictly the logged-in customer's appointments |
+| `POST` | `/api/customer/appointments` | Create an appointment linked to the customer |
+| `PATCH` | `/api/customer/appointments/:id/cancel` | Cancel customer's own eligible appointment |
 
 ### Services
 | Method | Endpoint | Description |
@@ -296,7 +353,7 @@ Now open **`http://localhost:5173`** in your browser.
 
 ## 8. Automated Testing
 
-The backend includes a comprehensive Jest test suite (`backend/tests/booking.test.js`) testing all critical business rules against PostgreSQL:
+The backend includes Jest test suites (`backend/tests/booking.test.js` and `backend/tests/auth_and_cleanup.test.js`) testing all critical business rules, authentication, and RBAC against PostgreSQL:
 
 ```bash
 cd backend

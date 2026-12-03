@@ -8,13 +8,12 @@ INSERT INTO services (id, name, description, duration, price, category, image_ur
 (3, 'Botanical Clarifying Facial', 'Gentle ultrasonic cleansing, AHA fruit acid exfoliation, pore purification mask, and peptide hydration massage.', 45, 55.00, 'Skincare', 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80', true),
 (4, 'Wellness & Lifestyle Consultation', 'One-on-one professional evaluation, nutritional biomarker review, and customized holistic health roadmap.', 30, 40.00, 'Wellness', 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=800&q=80', true),
 (5, 'General Device Repair & Hardware Servicing', 'Comprehensive diagnostic triage, circuit inspection, logic board micro-soldering, and thermal paste replacement.', 60, 80.00, 'Technical', 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80', true),
-(6, 'Deep Hydrating Glow Facial', 'Advanced vortex pore extraction, triple antioxidant infusion, and soothing blue/red light collagen stimulation.', 60, 95.00, 'Skincare', 'https://images.unsplash.com/photo-1512290900672-1f41d0db2b70?auto=format&fit=crop&w=800&q=80', true),
+(6, 'Deep Hydrating Glow Facial', 'Advanced vortex pore extraction, triple antioxidant infusion, and soothing blue/red light collagen stimulation.', 60, 95.00, 'Skincare', 'https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?auto=format&fit=crop&w=800&q=80', true),
 (7, 'Executive Beard Grooming & Edging', 'Hot lather razor line edging, warm conditioning cedarwood oils, and precision clippers detail.', 30, 30.00, 'Hair Care', 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=800&q=80', true),
 (8, 'Therapeutic Scalp Acupressure', 'Japanese head-spa pressure point treatment targeting tension headaches, neck strain, and cranial circulation.', 45, 65.00, 'Wellness', 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=800&q=80', true),
 (9, 'Balayage Color Gloss & Tone', 'Hand-painted dimensional highlights, bond-building gloss rinse, and protective moisture sealing.', 90, 140.00, 'Hair Care', 'https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=800&q=80', true),
 (10, 'Aesthetic Dermatology Consultation', 'Comprehensive digital dermoscopy, skin barrier assessment, and tailored anti-blemish regimen prescription.', 45, 70.00, 'Skincare', 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=800&q=80', true),
-(11, 'Precision Optical & Sensor Calibration', 'Micro-alignment for high-end optical sensors, lens cleaning, autofocus recalibration, and firmware validation.', 45, 60.00, 'Technical', 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=800&q=80', true),
-(12, 'Aromatherapy Stress Relief Massage', 'Full upper-body therapeutic release with warm lavender and eucalyptus botanical essential oils.', 60, 85.00, 'Wellness', 'https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&w=800&q=80', true)
+(11, 'Precision Optical & Sensor Calibration', 'Micro-alignment for high-end optical sensors, lens cleaning, autofocus recalibration, and firmware validation.', 45, 60.00, 'Technical', 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=800&q=80', true)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -32,7 +31,7 @@ INSERT INTO providers (id, name, specialization, email, phone, avatar_url, ratin
 (2, 'Liam Anderson', 'Senior Aesthetician & Skincare Expert', 'liam.anderson@luxestudio.demo', '+1 (555) 345-6789', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80', 4.92, true),
 (3, 'Dr. Elena Vance', 'Wellness Consultant & Lifestyle Specialist', 'elena.vance@luxestudio.demo', '+1 (555) 456-7890', 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80', 4.98, true),
 (4, 'Marcus Chen', 'Senior Technical Repair Specialist', 'marcus.chen@luxestudio.demo', '+1 (555) 567-8901', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80', 4.88, true),
-(5, 'Dr. Chloe Bennett', 'Dermatology & Laser Aesthetician', 'chloe.bennett@luxestudio.demo', '+1 (555) 678-9012', 'https://images.unsplash.com/photo-1594824813589-9a7004d2ff36?auto=format&fit=crop&w=400&q=80', 4.95, true),
+(5, 'Dr. Chloe Bennett', 'Dermatology & Laser Aesthetician', 'chloe.bennett@luxestudio.demo', '+1 (555) 678-9012', 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=400&q=80', 4.95, true),
 (6, 'David Kim', 'Master Barber & Men''s Grooming Director', 'david.kim@luxestudio.demo', '+1 (555) 789-0123', 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80', 4.91, true)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
@@ -116,7 +115,7 @@ INSERT INTO bookings (id, booking_reference, customer_name, customer_email, cust
 (10, 'APT-202611-1010', 'Daniel Craig', 'daniel.craig@example.com', '+1 (555) 012-3456', 11, 4, CURRENT_DATE + INTERVAL '3 days', '15:00:00', '15:45:00', 'confirmed', 'DSLR lens sensor alignment and autofocus tuning.'),
 
 -- Day + 4 Bookings
-(11, 'APT-202611-1011', 'Jordan Reed', 'jordan.reed@example.com', '+1 (555) 345-6789', 12, 3, CURRENT_DATE + INTERVAL '4 days', '15:00:00', '16:00:00', 'confirmed', 'Aromatherapy eucalyptus upper-body therapy.'),
+(11, 'APT-202611-1011', 'Jordan Reed', 'jordan.reed@example.com', '+1 (555) 345-6789', 8, 3, CURRENT_DATE + INTERVAL '4 days', '15:00:00', '15:45:00', 'confirmed', 'Japanese head-spa pressure point therapy for tension relief.'),
 (12, 'APT-202611-1012', 'Taylor Swift', 'taylor.swift@example.com', '+1 (555) 456-7890', 9, 1, CURRENT_DATE + INTERVAL '4 days', '10:00:00', '11:30:00', 'confirmed', 'Balayage highlight touch-up and glaze conditioning.'),
 
 -- Past Completed Bookings (for client history)

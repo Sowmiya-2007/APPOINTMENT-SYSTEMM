@@ -4,6 +4,7 @@
   "description": "Full-Stack Appointment Booking System built with React, Vite, Express, and PostgreSQL",
   "scripts": {
     "db:init": "node database/setup-db.js",
+    "admin:create": "node database/create-admin.js",
     "db:start": "node database/db-runner.js start",
     "db:stop": "node database/db-runner.js stop",
     "db:status": "node database/db-runner.js status",

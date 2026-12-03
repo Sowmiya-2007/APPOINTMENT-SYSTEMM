@@ -44,10 +44,13 @@ export default function Footer() {
                 <Link to="/book" className="text-slate-400 hover:text-white transition-colors">Book Appointment</Link>
               </li>
               <li>
-                <Link to="/my-bookings" className="text-slate-400 hover:text-white transition-colors">My Bookings</Link>
+                <Link to="/customer/dashboard" className="text-slate-400 hover:text-white transition-colors">My Appointments</Link>
               </li>
               <li>
-                <Link to="/admin" className="text-slate-400 hover:text-white transition-colors">Admin Dashboard</Link>
+                <Link to="/customer/login" className="text-slate-400 hover:text-white transition-colors">Customer Login</Link>
+              </li>
+              <li>
+                <Link to="/admin/login" className="text-slate-400 hover:text-white transition-colors">Admin Login</Link>
               </li>
             </ul>
           </div>

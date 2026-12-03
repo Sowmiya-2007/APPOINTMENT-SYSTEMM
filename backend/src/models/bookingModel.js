@@ -22,6 +22,7 @@ const BookingModel = {
     appointment_date,
     start_time,
     notes = '',
+    user_id = null,
   }) {
     const cleanDate = normalizeDate(appointment_date);
 
@@ -132,7 +133,19 @@ const BookingModel = {
         existsRef = await client.query('SELECT 1 FROM bookings WHERE booking_reference = $1', [bookingReference]);
       }
 
-      // 10. Insert Booking
+      // Resolve user_id if authenticated or matching a registered customer email
+      let resolvedUserId = user_id || null;
+      if (!resolvedUserId) {
+        const matchedUser = await client.query(
+          `SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+          [customer_email.trim()]
+        );
+        if (matchedUser.rowCount > 0) {
+          resolvedUserId = matchedUser.rows[0].id;
+        }
+      }
+
+      // 10. Insert Booking (also store service metadata snapshots for historical integrity)
       const insertRes = await client.query(
         `INSERT INTO bookings (
            booking_reference,
@@ -140,13 +153,17 @@ const BookingModel = {
            customer_email,
            customer_phone,
            service_id,
+           service_name_snapshot,
+           service_duration_snapshot,
+           service_price_snapshot,
            provider_id,
+           user_id,
            appointment_date,
            start_time,
            end_time,
            status,
            notes
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', $10)
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'confirmed', $14)
          RETURNING *`,
         [
           bookingReference,
@@ -154,7 +171,11 @@ const BookingModel = {
           customer_email.trim().toLowerCase(),
           customer_phone.trim(),
           service_id,
+          service.name,
+          service.duration,
+          service.price,
           provider_id,
+          resolvedUserId,
           cleanDate,
           start_time,
           endTime,
@@ -184,6 +205,7 @@ const BookingModel = {
    */
   async getAll({
     customer_email,
+    user_id,
     booking_reference,
     status,
     date,
@@ -194,24 +216,30 @@ const BookingModel = {
     let sql = `
       SELECT
         b.*,
-        s.name AS service_name,
-        s.duration AS service_duration,
-        s.price AS service_price,
-        s.category AS service_category,
+        COALESCE(s.name, b.service_name_snapshot, 'Archived Service') AS service_name,
+        COALESCE(s.duration, b.service_duration_snapshot, 30) AS service_duration,
+        COALESCE(s.price, b.service_price_snapshot, 0) AS service_price,
+        COALESCE(s.category, 'General') AS service_category,
         p.name AS provider_name,
         p.specialization AS provider_specialization,
         p.email AS provider_email
       FROM bookings b
-      JOIN services s ON b.service_id = s.id
+      LEFT JOIN services s ON b.service_id = s.id
       JOIN providers p ON b.provider_id = p.id
       WHERE 1=1
     `;
     const params = [];
     let idx = 1;
 
-    if (customer_email) {
+    if (user_id && customer_email) {
+      sql += ` AND (b.user_id = $${idx++} OR LOWER(b.customer_email) = LOWER($${idx++}))`;
+      params.push(user_id, customer_email.trim());
+    } else if (customer_email) {
       sql += ` AND LOWER(b.customer_email) = LOWER($${idx++})`;
       params.push(customer_email.trim());
+    } else if (user_id) {
+      sql += ` AND b.user_id = $${idx++}`;
+      params.push(user_id);
     }
 
     if (booking_reference) {
@@ -253,14 +281,14 @@ const BookingModel = {
     const sql = `
       SELECT
         b.*,
-        s.name AS service_name,
-        s.duration AS service_duration,
-        s.price AS service_price,
+        COALESCE(s.name, b.service_name_snapshot, 'Archived Service') AS service_name,
+        COALESCE(s.duration, b.service_duration_snapshot, 30) AS service_duration,
+        COALESCE(s.price, b.service_price_snapshot, 0) AS service_price,
         p.name AS provider_name,
         p.specialization AS provider_specialization,
         p.email AS provider_email
       FROM bookings b
-      JOIN services s ON b.service_id = s.id
+      LEFT JOIN services s ON b.service_id = s.id
       JOIN providers p ON b.provider_id = p.id
       WHERE b.id = $1
     `;
@@ -281,14 +309,14 @@ const BookingModel = {
     const sql = `
       SELECT
         b.*,
-        s.name AS service_name,
-        s.duration AS service_duration,
-        s.price AS service_price,
+        COALESCE(s.name, b.service_name_snapshot, 'Archived Service') AS service_name,
+        COALESCE(s.duration, b.service_duration_snapshot, 30) AS service_duration,
+        COALESCE(s.price, b.service_price_snapshot, 0) AS service_price,
         p.name AS provider_name,
         p.specialization AS provider_specialization,
         p.email AS provider_email
       FROM bookings b
-      JOIN services s ON b.service_id = s.id
+      LEFT JOIN services s ON b.service_id = s.id
       JOIN providers p ON b.provider_id = p.id
       WHERE UPPER(b.booking_reference) = UPPER($1)
     `;
@@ -379,16 +407,17 @@ const BookingModel = {
 
     const servicesCount = await db.query(`SELECT COUNT(*) FROM services WHERE is_active = true`);
     const providersCount = await db.query(`SELECT COUNT(*) FROM providers WHERE is_active = true`);
+    const customersCount = await db.query(`SELECT COUNT(*) FROM users WHERE role = 'CUSTOMER'`);
 
     const upcomingBookingsRes = await db.query(`
       SELECT
         b.*,
-        s.name AS service_name,
-        s.duration AS service_duration,
-        s.price AS service_price,
+        COALESCE(s.name, b.service_name_snapshot, 'Archived Service') AS service_name,
+        COALESCE(s.duration, b.service_duration_snapshot, 30) AS service_duration,
+        COALESCE(s.price, b.service_price_snapshot, 0) AS service_price,
         p.name AS provider_name
       FROM bookings b
-      JOIN services s ON b.service_id = s.id
+      LEFT JOIN services s ON b.service_id = s.id
       JOIN providers p ON b.provider_id = p.id
       WHERE b.appointment_date >= CURRENT_DATE AND b.status = 'confirmed'
       ORDER BY b.appointment_date ASC, b.start_time ASC
@@ -404,6 +433,7 @@ const BookingModel = {
       today_bookings: parseInt(statsRes.rows[0].today_bookings, 10),
       available_services: parseInt(servicesCount.rows[0].count, 10),
       active_providers: parseInt(providersCount.rows[0].count, 10),
+      total_customers: parseInt(customersCount.rows[0].count, 10),
       recent_upcoming: upcomingBookingsRes.rows.map((b) => ({
         ...b,
         formatted_start_time: formatTime12Hour(b.start_time),

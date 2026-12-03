@@ -31,7 +31,7 @@ const validateCreateBooking = [
     .trim()
     .notEmpty().withMessage('Customer email is required.')
     .isEmail().withMessage('Please provide a valid email address.')
-    .normalizeEmail(),
+    .toLowerCase(),
 
   body('customer_phone')
     .trim()
@@ -118,7 +118,7 @@ const validateProvider = [
     .trim()
     .notEmpty().withMessage('Provider email is required.')
     .isEmail().withMessage('Provider email must be a valid email.')
-    .normalizeEmail(),
+    .toLowerCase(),
 
   body('specialization')
     .optional()
@@ -135,10 +135,116 @@ const validateProvider = [
   handleValidationErrors,
 ];
 
+const validateRegister = [
+  body('name')
+    .trim()
+    .notEmpty().withMessage('Full name is required.')
+    .isLength({ min: 2, max: 100 }).withMessage('Name must be between 2 and 100 characters.'),
+
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Email address is required.')
+    .isEmail().withMessage('Please provide a valid email address.')
+    .toLowerCase(),
+
+  body('phone')
+    .optional({ checkFalsy: true })
+    .trim()
+    .matches(/^[\+]?[(]?[0-9]{1,4}[)]?[-\s\./0-9]{6,15}$/)
+    .withMessage('Please provide a valid phone number.'),
+
+  body('password')
+    .notEmpty().withMessage('Password is required.')
+    .isLength({ min: 6, max: 100 }).withMessage('Password must be at least 6 characters long.'),
+
+  handleValidationErrors,
+];
+
+const validateLogin = [
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Email address is required.')
+    .isEmail().withMessage('Please provide a valid email address.')
+    .toLowerCase(),
+
+  body('password')
+    .notEmpty().withMessage('Password is required.'),
+
+  handleValidationErrors,
+];
+
+const validateForgotPassword = [
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Email address is required.')
+    .isEmail().withMessage('Please provide a valid email address.')
+    .toLowerCase(),
+
+  handleValidationErrors,
+];
+
+const validateResetPassword = [
+  body('token')
+    .trim()
+    .notEmpty().withMessage('Reset token is required.'),
+
+  body('password')
+    .notEmpty().withMessage('New password is required.')
+    .isLength({ min: 6, max: 100 }).withMessage('New password must be at least 6 characters long.'),
+
+  handleValidationErrors,
+];
+
+const validateProfileUpdate = [
+  body('name')
+    .trim()
+    .notEmpty().withMessage('Full name is required.')
+    .isLength({ min: 2, max: 100 }).withMessage('Name must be between 2 and 100 characters.'),
+
+  body('phone')
+    .optional({ checkFalsy: true })
+    .trim()
+    .matches(/^[\+]?[(]?[0-9]{1,4}[)]?[-\s\./0-9]{6,15}$/)
+    .withMessage('Please provide a valid phone number.'),
+
+  handleValidationErrors,
+];
+
+const validateCreateAdmin = [
+  body('name')
+    .trim()
+    .notEmpty().withMessage('Admin name is required.')
+    .isLength({ min: 2, max: 100 }).withMessage('Name must be between 2 and 100 characters.'),
+
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Admin email is required.')
+    .isEmail().withMessage('Please provide a valid email address.')
+    .toLowerCase(),
+
+  body('phone')
+    .optional({ checkFalsy: true })
+    .trim()
+    .matches(/^[\+]?[(]?[0-9]{1,4}[)]?[-\s\./0-9]{6,15}$/)
+    .withMessage('Please provide a valid phone number.'),
+
+  body('password')
+    .notEmpty().withMessage('Password is required.')
+    .isLength({ min: 6, max: 100 }).withMessage('Password must be at least 6 characters long.'),
+
+  handleValidationErrors,
+];
+
 module.exports = {
   handleValidationErrors,
   validateCreateBooking,
   validateAvailabilityQuery,
   validateService,
   validateProvider,
+  validateRegister,
+  validateLogin,
+  validateForgotPassword,
+  validateResetPassword,
+  validateProfileUpdate,
+  validateCreateAdmin,
 };
